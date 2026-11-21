@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>General LLM</title>
+  <style>
+    :root {
+      --bg-base: #121212;
+      --bg-surface: #1e1e1e;
+      --bg-input: #161616;
+      --border-color: #2d2d2d;
+      --border-focus: #3b82f6;
+      --text-main: #e0e0e0;
+      --text-muted: #8e8e8e;
+      --text-dim: #606060;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --success: #16a34a;
+      --badge-builtin-bg: #1e293b;
+      --badge-builtin-text: #93c5fd;
+      --badge-builtin-border: #3b82f6;
+      --badge-custom-bg: #142e20;
+      --badge-custom-text: #86efac;
+      --badge-custom-border: #22c55e;
+      --radius: 6px;
+      --font-mono: Consolas, "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-base);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+
+    /* Header & Navigation */
+    header {
+      background-color: #181818;
+      border-bottom: 1px solid var(--border-color);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: #ffffff;
+      letter-spacing: -0.3px;
+    }
+
+    .brand-badge {
+      font-size: 11px;
+      background-color: #262626;
+      color: #a3a3a3;
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid var(--border-color);
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      padding: 7px 16px;
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-main);
+      background-color: #222222;
+    }
+
+    .tab-btn.active {
+      color: #ffffff;
+      background-color: #282828;
+      border-color: var(--border-color);
+      border-bottom: 2px solid var(--primary);
+    }
+
+    /* Main Container */
+    main {
+      flex: 1;
+      padding: 20px 24px;
+      max-width: 1080px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    /* Panels & Cards */
+    .card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: #ffffff;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .card-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+    }
+
+    /* Grid Layouts */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 680px) {
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Form Controls */
+    .form-group {
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #cfcfcf;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    input[type="text"],
+    select,
+    textarea {
+      width: 100%;
+      background-color: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 8px 12px;
+      font-size: 13px;
+      font-family: inherit;
+      transition: border-color 0.15s ease;
+      outline: none;
+    }
+
+    textarea {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.45;
+      resize: vertical;
+    }
+
+    input[type="text"]:focus,
+    select:focus,
+    textarea:focus {
+      border-color: var(--border-focus);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: var(--radius);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background-color: #272727;
+      color: var(--text-main);
+      border-color: var(--border-color);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background-color: #323232;
+    }
+
+    .btn-danger {
+      background-color: transparent;
+      color: #ef4444;
+      border-color: #7f1d1d;
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background-color: #450a0a;
+      color: #fca5a5;
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+
+    /* Collapsible Section */
+    .collapsible-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      user-select: none;
+      padding: 4px 0;
+    }
+
+    .collapsible-header:hover {
+      color: #ffffff;
+    }
+
+    .collapse-icon {
+      font-size: 10px;
+      transition: transform 0.2s ease;
+    }
+
+    .collapsible.collapsed .collapse-icon {
+      transform: rotate(-90deg);
+    }
+
+    .collapsible.collapsed .collapsible-body {
+      display: none;
+    }
+
+    .collapsible-body {
+      margin-top: 8px;
+    }
+
+    /* Alert & Status Banners */
+    .banner {
+      padding: 10px 14px;
+      border-radius: var(--radius);
+      margin-bottom: 14px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .banner-error {
+      background-color: #3b1111;
+      border: 1px solid #7f1d1d;
+      color: #fca5a5;
+    }
+
+    .banner-success {
+      background-color: #0e2e1b;
+      border: 1px solid #14532d;
+      color: #86efac;
+    }
+
+    .banner-warning {
+      background-color: #382405;
+      border: 1px solid #78350f;
+      color: #fde68a;
+    }
+
+    /* Task list cards */
+    .task-item {
+      background-color: #171717;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+
+    .task-item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .task-name {
+      font-weight: 600;
+      color: #ffffff;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 4px;
+      letter-spacing: 0.4px;
+    }
+
+    .badge-builtin {
+      background-color: var(--badge-builtin-bg);
+      color: var(--badge-builtin-text);
+      border: 1px solid var(--badge-builtin-border);
+    }
+
+    .badge-custom {
+      background-color: var(--badge-custom-bg);
+      color: var(--badge-custom-text);
+      border: 1px solid var(--badge-custom-border);
+    }
+
+    .task-desc {
+      color: var(--text-muted);
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+
+    .task-prompt-preview {
+      background-color: #111111;
+      border: 1px solid #242424;
+      border-radius: 4px;
+      padding: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #a0a0a0;
+      white-space: pre-wrap;
+      max-height: 80px;
+      overflow-y: auto;
+    }
+
+    /* Output Section */
+    .output-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      border-top-color: #ffffff;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .status-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .hint-text {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <span class="brand-title">General LLM</span>
+      <span class="brand-badge">Desktop</span>
+    </div>
+    <nav class="nav-tabs">
+      <button type="button" class="tab-btn active" data-tab="tab-run">Run Task</button>
+      <button type="button" class="tab-btn" data-tab="tab-extend">Extend Tasks</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- TAB 1: RUN TASK -->
+    <div id="tab-run" class="tab-content active">
+      <div id="modelAlert" class="banner banner-warning" style="display: none;"></div>
+
+      <div class="card">
+        <div class="grid-2">
+          <!-- Model Selection -->
+          <div class="form-group">
+            <label for="modelSelect">Ollama Model</label>
+            <div class="input-row">
+              <select id="modelSelect" style="flex: 1;">
+                <option value="llama3.2">llama3.2 (default)</option>
+              </select>
+              <button id="refreshModelsBtn" type="button" class="btn btn-secondary btn-sm" title="Refresh available Ollama models">
+                ↻ Refresh
+              </button>
+            </div>
+            <div id="manualModelRow" style="display: none; margin-top: 6px;">
+              <input type="text" id="manualModelInput" placeholder="Enter model name (e.g. llama3.2)">
+            </div>
+            <span class="hint-text">Auto-detected from local Ollama daemon (127.0.0.1:11434).</span>
+          </div>
+
+          <!-- Task Selection -->
+          <div class="form-group">
+            <label for="taskSelect">Task</label>
+            <select id="taskSelect">
+              <option value="Summarize">Summarize</option>
+              <option value="Generation">Generation</option>
+            </select>
+            <span id="taskDescHint" class="hint-text">Concise, structured summary of input text.</span>
+          </div>
+        </div>
+
+        <!-- System Prompt (Collapsible & Ephemeral) -->
+        <div class="collapsible" id="promptCollapsible">
+          <div class="collapsible-header" id="promptToggle">
+            <label style="cursor: pointer;">
+              System Prompt (Ephemeral Tweak) <span class="collapse-icon">▼</span>
+            </label>
+            <button type="button" id="resetPromptBtn" class="btn btn-secondary btn-sm" style="padding: 2px 8px; font-size: 11px;">
+              Reset to Task Default
+            </button>
+          </div>
+          <div class="collapsible-body">
+            <textarea id="systemPromptInput" rows="3" placeholder="System prompt instructions for this execution..."></textarea>
+            <div class="hint-text">Changes made here apply only to the current run and do not overwrite the base task.</div>
+          </div>
+        </div>
+
+        <!-- Input Text -->
+        <div class="form-group" style="margin-top: 14px;">
+          <label for="textInput" id="textInputLabel">Input Text</label>
+          <textarea id="textInput" rows="6" placeholder="Paste or type text to process..."></textarea>
+          <span id="inputRequirementHint" class="hint-text">Required for Summarize task.</span>
+        </div>
+
+        <!-- Action Row -->
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 10px;">
+          <button type="button" id="runTaskBtn" class="btn btn-primary" style="min-width: 130px;">
+            ▶ Run Task
+          </button>
+          <div id="runStatusIndicator" class="status-indicator" style="display: none;">
+            <span class="spinner"></span>
+            <span id="runStatusText">Generating...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Error Banner -->
+      <div id="runErrorBanner" class="banner banner-error" style="display: none;"></div>
+
+      <!-- Output Section -->
+      <div class="card">
+        <div class="output-header">
+          <label for="outputArea" style="margin-bottom: 0;">Output</label>
+          <button type="button" id="copyOutputBtn" class="btn btn-secondary btn-sm">
+            📋 Copy
+          </button>
+        </div>
+        <textarea id="outputArea" rows="9" readonly placeholder="Output will appear here after running task..."></textarea>
+      </div>
+    </div>
+
+    <!-- TAB 2: EXTEND TASKS -->
+    <div id="tab-extend" class="tab-content">
+      <!-- Create Task Card -->
+      <div class="card">
+        <div class="card-title">Add New Task</div>
+        <div class="card-subtitle">Define a new task with a dedicated system prompt. Saved persistently to tasks.json.</div>
+
+        <div id="extendAlert" class="banner" style="display: none;"></div>
+
+        <div class="form-group">
+          <label for="newTaskName">Task Name</label>
+          <input type="text" id="newTaskName" placeholder="e.g. Code Reviewer, Python Explainer, Bullet Rewriter">
+        </div>
+
+        <div class="form-group">
+          <label for="newTaskDesc">Description</label>
+          <input type="text" id="newTaskDesc" placeholder="e.g. Reviews code snippets for security, style, and bugs">
+        </div>
+
+        <div class="form-group">
+          <label for="newTaskPrompt">Base System Prompt</label>
+          <textarea id="newTaskPrompt" rows="4" placeholder="You are an expert code reviewer. Analyze the code for bugs, performance bottlenecks, and best practices..."></textarea>
+        </div>
+
+        <button type="button" id="saveTaskBtn" class="btn btn-primary">
+          Save Task
+        </button>
+      </div>
+
+      <!-- Existing Tasks Card -->
+      <div class="card">
+        <div class="card-title">Configured Tasks</div>
+        <div id="tasksListContainer">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // State
+    let currentTasks = [];
+    let currentModels = [];
+    let activeTask = null;
+
+    // Fallback Mock API for standalone browser testing/preview
+    function initMockApi() {
+      if (!window.pywebview) {
+        window.pywebview = {};
+      }
+      if (!window.pywebview.api) {
+        window.pywebview.api = {
+          get_models: async () => ({
+            models: ["llama3.2:latest", "mistral:latest"],
+            default: "llama3.2:latest",
+            error: null
+          }),
+          get_tasks: async () => ([
+            {
+              name: "Summarize",
+              description: "Concise, structured, high-signal summary of input text.",
+              system_prompt: "You are an expert summarizer. Provide a concise, structured, and high-signal summary of the provided text. Identify key arguments, insights, and actionable takeaways clearly.",
+              is_builtin: true
+            },
+            {
+              name: "Generation",
+              description: "Creative and direct general-purpose text generation without mandatory input text.",
+              system_prompt: "You are a versatile, creative, and precise AI assistant. Follow user instructions directly, reason step-by-step when appropriate, and produce clear, comprehensive, and high-quality responses.",
+              is_builtin: true
+            }
+          ]),
+          add_task: async (name, desc, prompt) => {
+            if (!name || !name.trim()) return { success: false, task: null, error: "Task name cannot be empty." };
+            if (!prompt || !prompt.trim()) return { success: false, task: null, error: "System prompt cannot be empty." };
+            return {
+              success: true,
+              task: { name: name.trim(), description: desc.trim(), system_prompt: prompt.trim(), is_builtin: false },
+              error: null
+            };
+          },
+          delete_task: async (name) => {
+            return { success: true, error: null };
+          },
+          run_task: async (taskName, model, systemPrompt, inputText) => {
+            await new Promise(r => setTimeout(r, 600));
+            if (taskName.toLowerCase() === "summarize" && (!inputText || !inputText.trim())) {
+              return { success: false, output: "", error: "Input text cannot be blank for Summarize task." };
+            }
+            return {
+              success: true,
+              output: `[Output via ${model || "llama3.2"}]\nTask: ${taskName}\n\nSample response generated for:\n${inputText || "(No input provided)"}`,
+              error: null
+            };
+          }
+        };
+      }
+    }
+
+    // Resolves pywebview.api with fallback
+    function getApi() {
+      return new Promise((resolve) => {
+        if (window.pywebview && window.pywebview.api) {
+          resolve(window.pywebview.api);
+          return;
+        }
+        let resolved = false;
+        const onReady = () => {
+          if (!resolved) {
+            resolved = true;
+            window.removeEventListener('pywebviewready', onReady);
+            resolve(window.pywebview.api);
+          }
+        };
+        window.addEventListener('pywebviewready', onReady);
+
+        // Fallback after 400ms if outside pywebview
+        setTimeout(() => {
+          if (!resolved) {
+            resolved = true;
+            initMockApi();
+            resolve(window.pywebview.api);
+          }
+        }, 400);
+      });
+    }
+
+    // DOM Elements
+    const tabButtons = document.querySelectorAll('.tab-btn');
+    const tabContents = document.querySelectorAll('.tab-content');
+    const modelSelect = document.getElementById('modelSelect');
+    const manualModelRow = document.getElementById('manualModelRow');
+    const manualModelInput = document.getElementById('manualModelInput');
+    const refreshModelsBtn = document.getElementById('refreshModelsBtn');
+    const modelAlert = document.getElementById('modelAlert');
+    const taskSelect = document.getElementById('taskSelect');
+    const taskDescHint = document.getElementById('taskDescHint');
+    const promptToggle = document.getElementById('promptToggle');
+    const promptCollapsible = document.getElementById('promptCollapsible');
+    const systemPromptInput = document.getElementById('systemPromptInput');
+    const resetPromptBtn = document.getElementById('resetPromptBtn');
+    const textInput = document.getElementById('textInput');
+    const textInputLabel = document.getElementById('textInputLabel');
+    const inputRequirementHint = document.getElementById('inputRequirementHint');
+    const runTaskBtn = document.getElementById('runTaskBtn');
+    const runStatusIndicator = document.getElementById('runStatusIndicator');
+    const runStatusText = document.getElementById('runStatusText');
+    const runErrorBanner = document.getElementById('runErrorBanner');
+    const outputArea = document.getElementById('outputArea');
+    const copyOutputBtn = document.getElementById('copyOutputBtn');
+    const newTaskName = document.getElementById('newTaskName');
+    const newTaskDesc = document.getElementById('newTaskDesc');
+    const newTaskPrompt = document.getElementById('newTaskPrompt');
+    const saveTaskBtn = document.getElementById('saveTaskBtn');
+    const extendAlert = document.getElementById('extendAlert');
+    const tasksListContainer = document.getElementById('tasksListContainer');
+
+    // Tab Switching
+    tabButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const targetTab = btn.getAttribute('data-tab');
+        tabButtons.forEach(b => b.classList.remove('active'));
+        tabContents.forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        const content = document.getElementById(targetTab);
+        if (content) content.classList.add('active');
+      });
+    });
+
+    // Collapsible Prompt
+    promptToggle.addEventListener('click', (e) => {
+      if (e.target === resetPromptBtn || resetPromptBtn.contains(e.target)) {
+        return;
+      }
+      promptCollapsible.classList.toggle('collapsed');
+    });
+
+    // Reset prompt to current task's base prompt
+    resetPromptBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (activeTask) {
+        systemPromptInput.value = activeTask.system_prompt || '';
+      }
+    });
+
+    // Copy to Clipboard
+    copyOutputBtn.addEventListener('click', async () => {
+      const text = outputArea.value;
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        const originalText = copyOutputBtn.innerHTML;
+        copyOutputBtn.innerHTML = '✓ Copied!';
+        setTimeout(() => {
+          copyOutputBtn.innerHTML = originalText;
+        }, 1800);
+      } catch (err) {
+        outputArea.select();
+        document.execCommand('copy');
+        copyOutputBtn.innerHTML = '✓ Copied!';
+        setTimeout(() => {
+          copyOutputBtn.innerHTML = '📋 Copy';
+        }, 1800);
+      }
+    });
+
+    // Load Models
+    async function loadModels() {
+      const api = await getApi();
+      refreshModelsBtn.disabled = true;
+      refreshModelsBtn.textContent = '...';
+
+      try {
+        const res = await api.get_models();
+        currentModels = res.models || [];
+        modelSelect.innerHTML = '';
+
+        if (currentModels.length > 0) {
+          modelAlert.style.display = 'none';
+          manualModelRow.style.display = 'none';
+          currentModels.forEach(m => {
+            const opt = document.createElement('option');
+            opt.value = m;
+            opt.textContent = m;
+            if (m === res.default) opt.selected = true;
+            modelSelect.appendChild(opt);
+          });
+        } else {
+          // Fallback manual entry
+          const defaultOpt = document.createElement('option');
+          defaultOpt.value = res.default || 'llama3.2';
+          defaultOpt.textContent = `${res.default || 'llama3.2'} (default)`;
+          modelSelect.appendChild(defaultOpt);
+          manualModelRow.style.display = 'block';
+          if (!manualModelInput.value) {
+            manualModelInput.value = res.default || 'llama3.2';
+          }
+          modelAlert.textContent = `Ollama models unlisted: ${res.error || 'Server offline or no models found'}. Using fallback model.`;
+          modelAlert.style.display = 'flex';
+        }
+      } catch (err) {
+        modelAlert.textContent = `Failed to query Ollama models: ${err}`;
+        modelAlert.style.display = 'flex';
+      } finally {
+        refreshModelsBtn.disabled = false;
+        refreshModelsBtn.textContent = '↻ Refresh';
+      }
+    }
+
+    refreshModelsBtn.addEventListener('click', loadModels);
+
+    // Load Tasks
+    async function loadTasks() {
+      const api = await getApi();
+      try {
+        const tasks = await api.get_tasks();
+        currentTasks = tasks || [];
+        renderTaskDropdown();
+        renderTasksList();
+      } catch (err) {
+        console.error("Failed to load tasks", err);
+      }
+    }
+
+    function renderTaskDropdown() {
+      const previousValue = taskSelect.value;
+      taskSelect.innerHTML = '';
+      currentTasks.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t.name;
+        opt.textContent = `${t.name} ${t.is_builtin ? '[Built-in]' : '[Custom]'}`;
+        taskSelect.appendChild(opt);
+      });
+
+      if (previousValue && currentTasks.some(t => t.name === previousValue)) {
+        taskSelect.value = previousValue;
+      }
+
+      onTaskSelectionChange();
+    }
+
+    function onTaskSelectionChange() {
+      const selectedName = taskSelect.value;
+      activeTask = currentTasks.find(t => t.name === selectedName) || currentTasks[0] || null;
+
+      if (activeTask) {
+        taskDescHint.textContent = activeTask.description || '';
+        systemPromptInput.value = activeTask.system_prompt || '';
+
+        if (activeTask.name.toLowerCase() === 'summarize') {
+          textInputLabel.textContent = 'Input Text (Required)';
+          inputRequirementHint.textContent = 'Required: Provide text to summarize.';
+          textInput.placeholder = 'Paste or type text to summarize here...';
+        } else if (activeTask.name.toLowerCase() === 'generation') {
+          textInputLabel.textContent = 'User Prompt / Input (Optional)';
+          inputRequirementHint.textContent = 'Optional: Leave blank to use system prompt instructions or provide user instructions.';
+          textInput.placeholder = 'Enter instructions or prompt (optional for generation)...';
+        } else {
+          textInputLabel.textContent = 'Input Text / Prompt';
+          inputRequirementHint.textContent = 'Input text passed to the LLM.';
+          textInput.placeholder = 'Enter input text or prompt here...';
+        }
+      }
+    }
+
+    taskSelect.addEventListener('change', onTaskSelectionChange);
+
+    function renderTasksList() {
+      tasksListContainer.innerHTML = '';
+      if (currentTasks.length === 0) {
+        tasksListContainer.innerHTML = '<div style="color: var(--text-muted);">No tasks configured.</div>';
+        return;
+      }
+
+      currentTasks.forEach(task => {
+        const item = document.createElement('div');
+        item.className = 'task-item';
+
+        const header = document.createElement('div');
+        header.className = 'task-item-header';
+
+        const nameDiv = document.createElement('div');
+        nameDiv.className = 'task-name';
+        nameDiv.textContent = task.name;
+
+        const badge = document.createElement('span');
+        badge.className = `badge ${task.is_builtin ? 'badge-builtin' : 'badge-custom'}`;
+        badge.textContent = task.is_builtin ? 'Built-in' : 'Custom';
+        nameDiv.appendChild(badge);
+        header.appendChild(nameDiv);
+
+        if (!task.is_builtin) {
+          const deleteBtn = document.createElement('button');
+          deleteBtn.type = 'button';
+          deleteBtn.className = 'btn btn-danger';
+          deleteBtn.textContent = 'Delete';
+          deleteBtn.addEventListener('click', () => deleteTask(task.name));
+          header.appendChild(deleteBtn);
+        }
+
+        const desc = document.createElement('div');
+        desc.className = 'task-desc';
+        desc.textContent = task.description || '(No description)';
+
+        const promptBox = document.createElement('pre');
+        promptBox.className = 'task-prompt-preview';
+        promptBox.textContent = task.system_prompt || '';
+
+        item.appendChild(header);
+        item.appendChild(desc);
+        item.appendChild(promptBox);
+        tasksListContainer.appendChild(item);
+      });
+    }
+
+    // Add Task
+    saveTaskBtn.addEventListener('click', async () => {
+      const name = newTaskName.value.trim();
+      const desc = newTaskDesc.value.trim();
+      const prompt = newTaskPrompt.value.trim();
+
+      if (!name) {
+        showExtendAlert('Task Name cannot be empty.', 'error');
+        return;
+      }
+      if (!prompt) {
+        showExtendAlert('Base System Prompt cannot be empty.', 'error');
+        return;
+      }
+
+      saveTaskBtn.disabled = true;
+      saveTaskBtn.textContent = 'Saving...';
+
+      try {
+        const api = await getApi();
+        const res = await api.add_task(name, desc, prompt);
+
+        if (res.success) {
+          showExtendAlert(`Task '${name}' added successfully!`, 'success');
+          newTaskName.value = '';
+          newTaskDesc.value = '';
+          newTaskPrompt.value = '';
+
+          // Reload tasks and select new task
+          await loadTasks();
+          taskSelect.value = name;
+          onTaskSelectionChange();
+        } else {
+          showExtendAlert(`Error: ${res.error || 'Failed to save task'}`, 'error');
+        }
+      } catch (err) {
+        showExtendAlert(`Error: ${err}`, 'error');
+      } finally {
+        saveTaskBtn.disabled = false;
+        saveTaskBtn.textContent = 'Save Task';
+      }
+    });
+
+    async function deleteTask(name) {
+      if (!confirm(`Are you sure you want to delete task '${name}'?`)) {
+        return;
+      }
+      const api = await getApi();
+      try {
+        const res = await api.delete_task(name);
+        if (res.success) {
+          showExtendAlert(`Task '${name}' deleted successfully.`, 'success');
+          await loadTasks();
+        } else {
+          showExtendAlert(`Failed to delete task: ${res.error}`, 'error');
+        }
+      } catch (err) {
+        showExtendAlert(`Error: ${err}`, 'error');
+      }
+    }
+
+    function showExtendAlert(msg, type) {
+      extendAlert.className = `banner banner-${type}`;
+      extendAlert.textContent = msg;
+      extendAlert.style.display = 'flex';
+      setTimeout(() => {
+        if (type === 'success') {
+          extendAlert.style.display = 'none';
+        }
+      }, 5000);
+    }
+
+    // Run Task
+    runTaskBtn.addEventListener('click', async () => {
+      if (!activeTask) return;
+
+      const taskName = activeTask.name;
+      let selectedModel = modelSelect.value;
+      if (manualModelRow.style.display !== 'none' && manualModelInput.value.trim()) {
+        selectedModel = manualModelInput.value.trim();
+      }
+
+      const ephemeralPrompt = systemPromptInput.value;
+      const inputTextVal = textInput.value;
+
+      // Client-side quick check
+      if (taskName.toLowerCase() === 'summarize' && !inputTextVal.trim()) {
+        runErrorBanner.textContent = 'Input text cannot be blank for the Summarize task.';
+        runErrorBanner.style.display = 'flex';
+        return;
+      }
+
+      runErrorBanner.style.display = 'none';
+      runTaskBtn.disabled = true;
+      runStatusIndicator.style.display = 'flex';
+      runStatusText.textContent = `Running ${taskName}...`;
+      outputArea.value = '';
+
+      try {
+        const api = await getApi();
+        const res = await api.run_task(taskName, selectedModel, ephemeralPrompt, inputTextVal);
+
+        if (res.success) {
+          outputArea.value = res.output;
+        } else {
+          runErrorBanner.textContent = res.error || 'Task execution failed.';
+          runErrorBanner.style.display = 'flex';
+        }
+      } catch (err) {
+        runErrorBanner.textContent = `Bridge error: ${err}`;
+        runErrorBanner.style.display = 'flex';
+      } finally {
+        runTaskBtn.disabled = false;
+        runStatusIndicator.style.display = 'none';
+      }
+    });
+
+    // Initial Load
+    document.addEventListener('DOMContentLoaded', async () => {
+      await loadModels();
+      await loadTasks();
+    });
+  </script>
+</body>
+</html>

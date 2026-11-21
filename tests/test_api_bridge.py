@@ -1,0 +1,299 @@
+"""Unit tests for ApiBridge (pywebview Python-to-JavaScript API)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from src.api_bridge import ApiBridge
+from src.ollama_client import OllamaClient, OllamaConnectionError, OllamaError
+from src.task_manager import TaskManager
+
+
+@pytest.fixture
+def temp_tasks_file(tmp_path: Path) -> Path:
+    """Fixture providing temporary path for tasks.json."""
+    return tmp_path / "tasks.json"
+
+
+@pytest.fixture
+def task_manager(temp_tasks_file: Path) -> TaskManager:
+    """Fixture providing TaskManager backed by temp file."""
+    return TaskManager(storage_path=temp_tasks_file)
+
+
+@pytest.fixture
+def mock_ollama_client() -> MagicMock:
+    """Fixture providing a mock OllamaClient."""
+    client = MagicMock(spec=OllamaClient)
+    client.last_error = None
+    return client
+
+
+@pytest.fixture
+def api_bridge(mock_ollama_client: MagicMock, task_manager: TaskManager) -> ApiBridge:
+    """Fixture providing ApiBridge with mocked Ollama and isolated TaskManager."""
+    return ApiBridge(ollama_client=mock_ollama_client, task_manager=task_manager)
+
+
+def test_api_bridge_initialization_defaults() -> None:
+    """Verify ApiBridge initializes with default clients if none provided."""
+    bridge = ApiBridge()
+    assert isinstance(bridge.ollama_client, OllamaClient)
+    assert isinstance(bridge.task_manager, TaskManager)
+
+
+def test_get_models_success(api_bridge: ApiBridge, mock_ollama_client: MagicMock) -> None:
+    """Verify get_models returns model list and first model as default."""
+    mock_ollama_client.list_models.return_value = ["llama3.2:latest", "mistral:latest"]
+    result = api_bridge.get_models()
+
+    assert result["models"] == ["llama3.2:latest", "mistral:latest"]
+    assert result["default"] == "llama3.2:latest"
+    assert result["error"] is None
+
+
+def test_get_models_empty_offline(api_bridge: ApiBridge, mock_ollama_client: MagicMock) -> None:
+    """Verify get_models returns default model and diagnostic error when offline."""
+    mock_ollama_client.list_models.return_value = []
+    mock_ollama_client.last_error = "Connection refused to Ollama"
+
+    result = api_bridge.get_models()
+    assert result["models"] == []
+    assert result["default"] == "llama3.2"
+    assert result["error"] == "Connection refused to Ollama"
+
+
+def test_get_models_handles_unexpected_exception(
+    api_bridge: ApiBridge, mock_ollama_client: MagicMock
+) -> None:
+    """Verify get_models catches unexpected exceptions and returns error dict."""
+    mock_ollama_client.list_models.side_effect = RuntimeError("Socket explosion")
+
+    result = api_bridge.get_models()
+    assert result["models"] == []
+    assert result["default"] == "llama3.2"
+    assert "Socket explosion" in result["error"]
+
+
+def test_get_tasks_returns_all_tasks(api_bridge: ApiBridge) -> None:
+    """Verify get_tasks returns built-in and custom tasks."""
+    tasks = api_bridge.get_tasks()
+    assert isinstance(tasks, list)
+    assert len(tasks) >= 2
+    task_names = [t["name"] for t in tasks]
+    assert "Summarize" in task_names
+    assert "Generation" in task_names
+
+
+def test_add_task_success(api_bridge: ApiBridge) -> None:
+    """Verify add_task adds a new custom task successfully."""
+    result = api_bridge.add_task(
+        name="Proofread",
+        description="Fix grammar and improve flow.",
+        system_prompt="You are a meticulous editor.",
+    )
+
+    assert result["success"] is True
+    assert result["error"] is None
+    assert result["task"]["name"] == "Proofread"
+    assert result["task"]["is_builtin"] is False
+
+    # Check task is now returned by get_tasks
+    tasks = api_bridge.get_tasks()
+    assert any(t["name"] == "Proofread" for t in tasks)
+
+
+def test_add_task_validation_failure(api_bridge: ApiBridge) -> None:
+    """Verify add_task returns error dict when inputs are invalid."""
+    result = api_bridge.add_task(
+        name="",
+        description="Empty name task",
+        system_prompt="Valid prompt",
+    )
+    assert result["success"] is False
+    assert result["task"] is None
+    assert "Task name cannot be empty" in result["error"]
+
+
+def test_add_task_duplicate_failure(api_bridge: ApiBridge) -> None:
+    """Verify add_task returns error when task name already exists."""
+    result = api_bridge.add_task(
+        name="Summarize",
+        description="Duplicate of built-in",
+        system_prompt="Prompt",
+    )
+    assert result["success"] is False
+    assert result["task"] is None
+    assert "already exists" in result["error"]
+
+
+def test_delete_task_success(api_bridge: ApiBridge) -> None:
+    """Verify delete_task deletes an existing custom task."""
+    api_bridge.add_task(
+        name="Temporary",
+        description="Temporary task",
+        system_prompt="Prompt",
+    )
+    del_result = api_bridge.delete_task("Temporary")
+    assert del_result["success"] is True
+    assert del_result["error"] is None
+
+    # Verify task is gone
+    tasks = api_bridge.get_tasks()
+    assert not any(t["name"] == "Temporary" for t in tasks)
+
+
+def test_delete_task_builtin_failure(api_bridge: ApiBridge) -> None:
+    """Verify delete_task fails when attempting to delete a built-in task."""
+    result = api_bridge.delete_task("Summarize")
+    assert result["success"] is False
+    assert "Cannot delete built-in task" in result["error"]
+
+
+def test_delete_task_not_found(api_bridge: ApiBridge) -> None:
+    """Verify delete_task returns error when task does not exist."""
+    result = api_bridge.delete_task("NonExistentTask")
+    assert result["success"] is False
+    assert "not found" in result["error"].lower()
+
+
+def test_run_task_success(api_bridge: ApiBridge, mock_ollama_client: MagicMock) -> None:
+    """Verify run_task executes generate and returns output."""
+    mock_ollama_client.generate.return_value = "This is a summary of the text."
+
+    result = api_bridge.run_task(
+        task_name="Summarize",
+        model="llama3.2",
+        system_prompt="Summarize briefly.",
+        input_text="Long article text goes here.",
+    )
+
+    assert result["success"] is True
+    assert result["output"] == "This is a summary of the text."
+    assert result["error"] is None
+    mock_ollama_client.generate.assert_called_once_with(
+        model="llama3.2",
+        prompt="Long article text goes here.",
+        system_prompt="Summarize briefly.",
+    )
+
+
+def test_run_task_summarize_empty_input_rejected(
+    api_bridge: ApiBridge, mock_ollama_client: MagicMock
+) -> None:
+    """Verify run_task rejects blank input for Summarize task."""
+    result = api_bridge.run_task(
+        task_name="Summarize",
+        model="llama3.2",
+        system_prompt="Summarize briefly.",
+        input_text="   \n  ",
+    )
+
+    assert result["success"] is False
+    assert result["output"] == ""
+    assert "cannot be blank" in result["error"].lower()
+    mock_ollama_client.generate.assert_not_called()
+
+
+def test_run_task_generation_empty_input_allowed(
+    api_bridge: ApiBridge, mock_ollama_client: MagicMock
+) -> None:
+    """Verify run_task allows empty input for Generation task."""
+    mock_ollama_client.generate.return_value = "Here is a story."
+
+    result = api_bridge.run_task(
+        task_name="Generation",
+        model="llama3.2",
+        system_prompt="Write a fantasy tale.",
+        input_text="",
+    )
+
+    assert result["success"] is True
+    assert result["output"] == "Here is a story."
+    assert result["error"] is None
+    mock_ollama_client.generate.assert_called_once_with(
+        model="llama3.2",
+        prompt="",
+        system_prompt="Write a fantasy tale.",
+    )
+
+
+def test_run_task_ephemeral_prompt_does_not_mutate_base_task(
+    api_bridge: ApiBridge, mock_ollama_client: MagicMock
+) -> None:
+    """Verify tweaking system prompt in run_task does not alter stored task."""
+    mock_ollama_client.generate.return_value = "Generated text."
+
+    orig_task = api_bridge.task_manager.get_task("Generation")
+    assert orig_task is not None
+    orig_prompt = orig_task["system_prompt"]
+
+    result = api_bridge.run_task(
+        task_name="Generation",
+        model="llama3.2",
+        system_prompt="Tweaked prompt for single run.",
+        input_text="Hello",
+    )
+    assert result["success"] is True
+
+    # Base task prompt remains unchanged
+    stored_task = api_bridge.task_manager.get_task("Generation")
+    assert stored_task is not None
+    assert stored_task["system_prompt"] == orig_prompt
+
+
+def test_run_task_auto_resolves_model_if_omitted(
+    api_bridge: ApiBridge, mock_ollama_client: MagicMock
+) -> None:
+    """Verify run_task auto-selects first available model if model param is empty."""
+    mock_ollama_client.list_models.return_value = ["qwen2.5:latest"]
+    mock_ollama_client.generate.return_value = "Auto model output."
+
+    result = api_bridge.run_task(
+        task_name="Generation",
+        model="",
+        system_prompt="Prompt",
+        input_text="Hi",
+    )
+    assert result["success"] is True
+    mock_ollama_client.generate.assert_called_once_with(
+        model="qwen2.5:latest",
+        prompt="Hi",
+        system_prompt="Prompt",
+    )
+
+
+def test_run_task_unknown_task_error(api_bridge: ApiBridge) -> None:
+    """Verify run_task returns error when task is not found."""
+    result = api_bridge.run_task(
+        task_name="NoSuchTask",
+        model="llama3.2",
+        system_prompt="Prompt",
+        input_text="Hi",
+    )
+    assert result["success"] is False
+    assert result["output"] == ""
+    assert "not found" in result["error"].lower()
+
+
+def test_run_task_ollama_error_handled(
+    api_bridge: ApiBridge, mock_ollama_client: MagicMock
+) -> None:
+    """Verify run_task catches OllamaError and returns clean error message."""
+    mock_ollama_client.generate.side_effect = OllamaConnectionError(
+        "Failed to connect to Ollama at http://127.0.0.1:11434"
+    )
+
+    result = api_bridge.run_task(
+        task_name="Generation",
+        model="llama3.2",
+        system_prompt="Prompt",
+        input_text="Hi",
+    )
+    assert result["success"] is False
+    assert result["output"] == ""
+    assert "Failed to connect to Ollama" in result["error"]

@@ -66,7 +66,7 @@ A lightweight, local Windows desktop application interfacing with a local GPU-ac
 - **Exit Criteria Met**: 49/49 unit and CLI integration tests pass in 0.12s. Ollama client handles offline connection failures gracefully. Tasks load and save to JSON. CLI execution verified.
 
 ### Phase 3: Frontend & Native Desktop Integration [ ]
-- [ ] Task 4: Pywebview API Bridge (`src/api_bridge.py`) & UI (`src/web/index.html`).
+- [x] Task 4: Pywebview API Bridge (`src/api_bridge.py`) & UI (`src/web/index.html`).
 - [ ] Task 5: Desktop App Entrypoint (`src/app.py`), `run.bat`, and Start Menu installer (`scripts/install_shortcut.ps1`).
 - **Exit Criteria**: Pywebview launches desktop window; UI executes Ollama tasks; custom tasks save to `tasks.json`; Start Menu shortcut script creates valid `.lnk`.
 

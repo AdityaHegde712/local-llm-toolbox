@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: Task 4 (API Bridge & HTML/JS Frontend)
+- Active Task: Task 5 (Desktop App Launcher & Start Menu Integration)
 - Total Tasks: 7
-- Completed Tasks: 3/7
+- Completed Tasks: 4/7
 
 ---
 
@@ -66,29 +66,29 @@
 ---
 
 ### Task 4: API Bridge & HTML/JS Frontend (`src/api_bridge.py`, `src/web/index.html`)
-- **Status**: `[ ]`
+- **Status**: `[x]`
 - **Owner**: `developer` (`frontend-engineering`)
 - **Files**: `src/api_bridge.py`, `src/web/index.html`, `tests/test_api_bridge.py`
 - **Acceptance Criteria**:
-  1. `ApiBridge` class exposes methods for `get_models()`, `get_tasks()`, `add_task()`, `run_task()`.
-  2. Single self-contained `index.html` with dark theme (`#121212`, `#e0e0e0` text).
+  1. `ApiBridge` class exposes methods for `get_models()`, `get_tasks()`, `add_task()`, `delete_task()`, `run_task()`. [x]
+  2. Single self-contained `index.html` with dark theme (`#121212`, `#e0e0e0` text). [x]
   3. Tab 1 ("Run Task"):
-     - Model selection dropdown with Refresh button.
-     - Task selection dropdown.
-     - Viewable / editable System Prompt textarea (ephemeral tweak).
-     - Expandable long-text input textarea.
-     - Run Task button with loading status indicator.
-     - Output textarea with Copy to Clipboard button.
+     - Model selection dropdown with Refresh button. [x]
+     - Task selection dropdown. [x]
+     - Viewable / editable System Prompt textarea (ephemeral tweak). [x]
+     - Expandable long-text input textarea. [x]
+     - Run Task button with loading status indicator. [x]
+     - Output textarea with Copy to Clipboard button. [x]
   4. Tab 2 ("Extend Tasks"):
-     - List of existing tasks.
-     - Form to add new task (Name, Description, System Prompt) calling `add_task`.
-     - On creation, immediately updates task dropdown in Tab 1.
-  5. Responsive layout with no horizontal scrollbars.
+     - List of existing tasks. [x]
+     - Form to add new task (Name, Description, System Prompt) calling `add_task`. [x]
+     - On creation, immediately updates task dropdown in Tab 1. [x]
+  5. Responsive layout with no horizontal scrollbars. [x]
 - **Quality Gates**:
-  - TDD Red-Green-Refactor: `[ ]`
-  - Self-Review Pass: `[ ]`
-  - Security Sweep: `[ ]` (XSS prevention / safe DOM updates)
-  - Working-Run Verification: `[ ]`
+  - TDD Red-Green-Refactor: `[x]`
+  - Self-Review Pass: `[x]`
+  - Security Sweep: `[x]` (XSS prevention / safe DOM updates)
+  - Working-Run Verification: `[x]` (18/18 unit tests passing, 67/67 overall suite passing)
 
 ---
 

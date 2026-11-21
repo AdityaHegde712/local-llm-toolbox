@@ -1,0 +1,48 @@
+# DECISIONS.md - Architectural & Technical Decisions
+
+## D-001: Desktop UI Technology (Pywebview + HTML/CSS/JS)
+- **Status**: Locked
+- **Context**: Need a lightweight desktop UI with expandable text areas, dropdowns, tabs, and dark mode support.
+- **Decision**: Use `pywebview` with a single self-contained HTML/CSS/JS file (`src/web/index.html`).
+- **Rationale**: Minimal footprint compared to Electron/Tauri; allows modern dark theme (`#121212`) and responsive CSS flexbox/grid without complex build tools or node_modules; runs natively on Windows using WebView2.
+- **Rejected Alternatives**:
+  - *CustomTkinter*: Clunky text-wrapping, limited tab customization, non-standard styling.
+  - *Electron / Tauri*: Overkill for a walking skeleton; introduces Node.js toolchain overhead.
+  - *Local Browser Tab (FastAPI)*: Lacks native desktop application feeling; user requested clicking an icon in Start Menu to open an app.
+
+## D-002: Ollama Communication Protocol (Stdlib urllib.request)
+- **Status**: Locked
+- **Context**: Need reliable communication with local Ollama daemon (`http://127.0.0.1:11434`).
+- **Decision**: Implement `src/ollama_client.py` using Python's standard library `urllib.request` and `json`.
+- **Rationale**: Zero external HTTP dependencies (avoids requests/httpx version conflicts); simple synchronous single-pass calls with clear timeout and connection error diagnostics.
+- **Rejected Alternatives**:
+  - *Ollama official Python SDK*: Extra dependency with complex async/sync wrapper layers.
+  - *Streaming SSE*: User decision profile explicitly prefers single-pass pipelines over streaming unless strictly required.
+
+## D-003: Model Auto-Discovery with Graceful Fallback
+- **Status**: Locked
+- **Context**: The app should auto-detect installed models and allow dropdown selection.
+- **Decision**: Query `GET /api/tags` on app startup and provide a manual refresh button. If Ollama is offline or returns empty tags, fallback to a sensible default (e.g., `llama3.2`) with clear user notice.
+- **Rationale**: Eliminates hardcoded model failures while keeping the app resilient if Ollama is starting up.
+
+## D-004: Task Management & Ephemeral Prompt Tweaking
+- **Status**: Locked
+- **Context**: App must provide "Summarize" and "Generation" tasks by default, allow prompt editing per execution without overwriting base tasks, and allow adding new persistent tasks via an "Extend Tasks" tab.
+- **Decision**:
+  - Base tasks defined with default system prompts.
+  - Custom tasks persisted to `tasks.json`.
+  - When a task is selected in the UI, its base system prompt populates an editable textarea. The value in this textarea is passed into the run request. Modifying this textarea does NOT overwrite the task's base definition.
+  - New tasks created in the "Extend Tasks" tab are written to `tasks.json` and immediately available in the dropdown.
+- **Rationale**: Meets user requirement: "each task associated with a base system prompt that can be viewed and tweaked on the frontend (but not persistently). Another tab or something to extend the list of tasks the LLM can do via the user creating a new system prompt".
+
+## D-005: Start Menu Shortcut Deployment
+- **Status**: Locked
+- **Context**: User wants to click an icon in the Windows Start Menu.
+- **Decision**: Provide a PowerShell script `scripts/install_shortcut.ps1` that uses Windows WScript.Shell COM object to place a `.lnk` file in `$env:APPDATA\Microsoft\Windows\Start Menu\Programs\General LLM.lnk` targeting `run.bat`.
+- **Rationale**: Native Windows standard; does not require administrative elevation; clean uninstall/reinstall.
+
+## D-006: CLI-First Backend Parity
+- **Status**: Locked
+- **Context**: User Decision Profile requires CLI-First parity for all backend capabilities.
+- **Decision**: Implement `src/cli.py` exposing full task execution, model listing, and task listing via command line.
+- **Rationale**: Enables deterministic automated verification and headless execution without GUI dependencies.

@@ -1,0 +1,79 @@
+# PLAN.md - General LLM Desktop Application (Walking Skeleton)
+
+## System Architecture Overview
+A lightweight, local Windows desktop application interfacing with a local GPU-accelerated Ollama server.
+- **Frontend**: Self-contained HTML5/CSS/JavaScript interface rendered in a native desktop window via `pywebview`. Dark theme (`#121212`), tokenized styling, hairline borders.
+- **Backend Bridge**: Python API bridge exposing task execution, model auto-detection, and task customization methods to JavaScript via `window.pywebview.api`.
+- **LLM Engine**: Python Ollama client calling `http://127.0.0.1:11434/api/tags` and `http://127.0.0.1:11434/api/generate` using stdlib `urllib.request` (no heavy HTTP dependencies).
+- **Task Store**: Built-in default tasks ("Summarize", "Generation") merged with user-defined custom tasks persisted in `tasks.json`.
+- **System Prompt Interaction**: System prompts display in the UI and allow ephemeral, run-time modification without corrupting base task definitions.
+- **CLI Parity**: Headless command-line interface (`src/cli.py`) for automated testing and headless execution.
+- **OS Integration**: Automated PowerShell script (`scripts/install_shortcut.ps1`) creating a Windows Start Menu shortcut (`.lnk`).
+
+```
++-------------------------------------------------------------+
+|                     Windows Start Menu                      |
+|           [ General LLM Shortcut (.lnk) -> run.bat ]        |
++------------------------------+------------------------------+
+                               |
+                               v
++-------------------------------------------------------------+
+|            Pywebview Native Desktop Window (GUI)            |
+|  +-------------------------------------------------------+  |
+|  | Tab 1: Run Task                                       |  |
+|  |   - Model Selection Dropdown (Auto-detected)          |  |
+|  |   - Task Selection Dropdown (Summarize / Generation)  |  |
+|  |   - System Prompt View / Ephemeral Tweak Area         |  |
+|  |   - Expandable Long-Text Input Box                    |  |
+|  |   - Run Button -> Output Box + Copy                   |  |
+|  +-------------------------------------------------------+  |
+|  | Tab 2: Extend Tasks                                   |  |
+|  |   - Create New Task (Name, Description, Prompt)       |  |
+|  +-------------------------------------------------------+  |
++------------------------------+------------------------------+
+                               | (pywebview JS API Bridge)
+                               v
++-------------------------------------------------------------+
+|                       Python Backend                        |
+|  - src/app.py (Desktop Entrypoint & Webview Host)           |
+|  - src/api_bridge.py (JS API bridge)                        |
+|  - src/task_manager.py (Tasks + JSON persistence)           |
+|  - src/ollama_client.py (Ollama HTTP client)                |
+|  - src/cli.py (CLI-First Parity Runner)                     |
++------------------------------+------------------------------+
+                               | HTTP (localhost:11434)
+                               v
++-------------------------------------------------------------+
+|               Local Ollama Server (GPU-backed)              |
+|        Models: /api/tags | Generation: /api/generate        |
++-------------------------------------------------------------+
+```
+
+## Active Execution Phase
+**Phase 2: Core Task & Ollama Engine (Backend + CLI-First Parity)**
+
+## Phased Execution Roadmap
+
+### Phase 1: Discovery & Requirements [x]
+- [x] Requirement discovery completed via structured questionnaire.
+- [x] Prior art reviewed (CustomTkinter vs Pywebview Ollama wrappers).
+- [x] Stack locked: Python + Pywebview + Ollama local REST API + Start Menu shortcut.
+
+### Phase 2: Core Engine & CLI Parity [ ]
+- [ ] Task 1: Ollama HTTP client (`src/ollama_client.py`) & spec tests.
+- [ ] Task 2: Task Manager & Storage (`src/task_manager.py`) & spec tests.
+- [ ] Task 3: Headless CLI Runner (`src/cli.py`) & CLI integration tests.
+- **Exit Criteria**: All unit and CLI tests pass; Ollama client handles connection failures gracefully; tasks load and save to JSON.
+
+### Phase 3: Frontend & Native Desktop Integration [ ]
+- [ ] Task 4: Pywebview API Bridge (`src/api_bridge.py`) & UI (`src/web/index.html`).
+- [ ] Task 5: Desktop App Entrypoint (`src/app.py`), `run.bat`, and Start Menu installer (`scripts/install_shortcut.ps1`).
+- **Exit Criteria**: Pywebview launches desktop window; UI executes Ollama tasks; custom tasks save to `tasks.json`; Start Menu shortcut script creates valid `.lnk`.
+
+### Phase 4: Working-Run Verification & End-to-End Walkthrough [ ]
+- [ ] Task 6: Live system verification with running/mocked Ollama; test task creation and ephemeral prompt tweaking.
+- **Exit Criteria**: End-to-end working run verified; evidence documented.
+
+### Phase 5: Production Readiness & Codebase Curation [ ]
+- [ ] Task 7: Production-readiness audit and `CODEBASE.md` generation.
+- **Exit Criteria**: Production-readiness review and codebase documentation complete.

@@ -1,0 +1,133 @@
+# TASKS.md - Task Ledger
+
+## Current Status
+- Active Task: Task 1 (Ollama HTTP Client & Tests)
+- Total Tasks: 7
+- Completed Tasks: 0/7
+
+---
+
+### Task 1: Ollama HTTP Client (`src/ollama_client.py`) & Tests
+- **Status**: `[ ]`
+- **Owner**: `developer` (`backend-engineering`)
+- **Files**: `src/ollama_client.py`, `tests/test_ollama_client.py`
+- **Acceptance Criteria**:
+  1. `OllamaClient` initializes with default base URL `http://127.0.0.1:11434`.
+  2. `list_models()` queries `GET /api/tags` and returns a list of model name strings.
+  3. `list_models()` returns an empty list and diagnostics when connection fails (Ollama offline).
+  4. `generate(model, prompt, system_prompt)` sends `POST /api/generate` with `stream: false` and returns string response.
+  5. Raises custom exception `OllamaConnectionError` or `OllamaAPIError` with informative messages on failure.
+  6. Strict TDD: Unit tests cover success and error scenarios with mocked HTTP responses.
+- **Quality Gates**:
+  - TDD Red-Green-Refactor: `[ ]`
+  - Self-Review Pass: `[ ]`
+  - Security Sweep: `[ ]` (URL sanitization / external connection)
+  - Working-Run Verification: `[ ]`
+
+---
+
+### Task 2: Task Manager & Storage (`src/task_manager.py`) & Tests
+- **Status**: `[ ]`
+- **Owner**: `developer` (`backend-engineering`)
+- **Files**: `src/task_manager.py`, `tests/test_task_manager.py`
+- **Acceptance Criteria**:
+  1. Default built-in tasks initialized: "Summarize" and "Generation".
+  2. "Summarize" task has prompt instructing concise, high-signal summary of input text.
+  3. "Generation" task handles empty input gracefully using system prompt.
+  4. `list_tasks()` returns list of task dictionaries (`name`, `description`, `system_prompt`, `is_builtin`).
+  5. `add_task(name, description, system_prompt)` saves custom task to `tasks.json` and returns updated list.
+  6. Custom tasks persist across re-instantiation of `TaskManager`.
+  7. Strict TDD: Unit tests cover default tasks, adding custom tasks, persistence to file, and JSON schema validation.
+- **Quality Gates**:
+  - TDD Red-Green-Refactor: `[ ]`
+  - Self-Review Pass: `[ ]`
+  - Security Sweep: `[ ]` (File write / JSON deserialization)
+  - Working-Run Verification: `[ ]`
+
+---
+
+### Task 3: CLI Runner (`src/cli.py`) & Tests
+- **Status**: `[ ]`
+- **Owner**: `developer` (`backend-engineering`)
+- **Files**: `src/cli.py`, `tests/test_cli.py`
+- **Acceptance Criteria**:
+  1. `python -m src.cli --list-tasks` prints formatted list of available tasks.
+  2. `python -m src.cli --list-models` prints models discovered from Ollama.
+  3. `python -m src.cli --task summarize --input "sample text"` executes task and prints output.
+  4. `python -m src.cli --task generation --prompt "Custom prompt"` executes generation task.
+  5. Supports `--add-task --name "..." --system-prompt "..." --desc "..."`.
+  6. Strict TDD: Tests cover all CLI flag pathways and exit codes.
+- **Quality Gates**:
+  - TDD Red-Green-Refactor: `[ ]`
+  - Self-Review Pass: `[ ]`
+  - Security Sweep: `[ ]` (CLI argument parsing)
+  - Working-Run Verification: `[ ]`
+
+---
+
+### Task 4: API Bridge & HTML/JS Frontend (`src/api_bridge.py`, `src/web/index.html`)
+- **Status**: `[ ]`
+- **Owner**: `developer` (`frontend-engineering`)
+- **Files**: `src/api_bridge.py`, `src/web/index.html`, `tests/test_api_bridge.py`
+- **Acceptance Criteria**:
+  1. `ApiBridge` class exposes methods for `get_models()`, `get_tasks()`, `add_task()`, `run_task()`.
+  2. Single self-contained `index.html` with dark theme (`#121212`, `#e0e0e0` text).
+  3. Tab 1 ("Run Task"):
+     - Model selection dropdown with Refresh button.
+     - Task selection dropdown.
+     - Viewable / editable System Prompt textarea (ephemeral tweak).
+     - Expandable long-text input textarea.
+     - Run Task button with loading status indicator.
+     - Output textarea with Copy to Clipboard button.
+  4. Tab 2 ("Extend Tasks"):
+     - List of existing tasks.
+     - Form to add new task (Name, Description, System Prompt) calling `add_task`.
+     - On creation, immediately updates task dropdown in Tab 1.
+  5. Responsive layout with no horizontal scrollbars.
+- **Quality Gates**:
+  - TDD Red-Green-Refactor: `[ ]`
+  - Self-Review Pass: `[ ]`
+  - Security Sweep: `[ ]` (XSS prevention / safe DOM updates)
+  - Working-Run Verification: `[ ]`
+
+---
+
+### Task 5: Desktop App Launcher & Start Menu Integration
+- **Status**: `[ ]`
+- **Owner**: `developer` (`devops-iac`)
+- **Files**: `src/app.py`, `run.bat`, `scripts/install_shortcut.ps1`
+- **Acceptance Criteria**:
+  1. `src/app.py` initializes `pywebview` window targeting `src/web/index.html` with `ApiBridge`.
+  2. Window opens with dark background, minimum dimensions (850x650), title "General LLM".
+  3. `run.bat` provides 1-click startup using python/pythonw.
+  4. `scripts/install_shortcut.ps1` creates Start Menu shortcut (`General LLM.lnk`) in `$env:APPDATA\Microsoft\Windows\Start Menu\Programs\`.
+  5. Script reports exact shortcut path and validates existence.
+- **Quality Gates**:
+  - TDD Red-Green-Refactor: `[ ]`
+  - Self-Review Pass: `[ ]`
+  - Security Sweep: `[ ]` (PowerShell execution / path safety)
+  - Working-Run Verification: `[ ]`
+
+---
+
+### Task 6: Working-Run Verification & End-to-End Walkthrough
+- **Status**: `[ ]`
+- **Owner**: Primary Orchestrator
+- **Files**: Full project
+- **Acceptance Criteria**:
+  1. End-to-end verification of model discovery, task execution, prompt tweaking, task addition, and shortcut creation.
+  2. Document working run evidence.
+- **Quality Gates**:
+  - Working-run Verification: `[ ]`
+
+---
+
+### Task 7: Production Readiness Review & Codebase Curation
+- **Status**: `[ ]`
+- **Owner**: Primary Orchestrator (`production-readiness-review`, `codebase-curator`)
+- **Files**: `CODEBASE.md`, audit reports
+- **Acceptance Criteria**:
+  1. Production readiness audit passed.
+  2. Comprehensive `CODEBASE.md` created.
+- **Quality Gates**:
+  - Review Pass: `[ ]`

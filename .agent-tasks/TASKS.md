@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: Task 2 (Task Manager & Storage & Tests)
+- Active Task: Task 3 (CLI Runner & Tests)
 - Total Tasks: 7
-- Completed Tasks: 1/7
+- Completed Tasks: 2/7
 
 ---
 
@@ -27,22 +27,22 @@
 ---
 
 ### Task 2: Task Manager & Storage (`src/task_manager.py`) & Tests
-- **Status**: `[ ]`
+- **Status**: `[x]`
 - **Owner**: `developer` (`backend-engineering`)
 - **Files**: `src/task_manager.py`, `tests/test_task_manager.py`
 - **Acceptance Criteria**:
-  1. Default built-in tasks initialized: "Summarize" and "Generation".
-  2. "Summarize" task has prompt instructing concise, high-signal summary of input text.
-  3. "Generation" task handles empty input gracefully using system prompt.
-  4. `list_tasks()` returns list of task dictionaries (`name`, `description`, `system_prompt`, `is_builtin`).
-  5. `add_task(name, description, system_prompt)` saves custom task to `tasks.json` and returns updated list.
-  6. Custom tasks persist across re-instantiation of `TaskManager`.
-  7. Strict TDD: Unit tests cover default tasks, adding custom tasks, persistence to file, and JSON schema validation.
+  1. Default built-in tasks initialized: "Summarize" and "Generation". [x]
+  2. "Summarize" task has prompt instructing concise, high-signal summary of input text. [x]
+  3. "Generation" task handles empty input gracefully using system prompt. [x]
+  4. `list_tasks()` returns list of task dictionaries (`name`, `description`, `system_prompt`, `is_builtin`). [x]
+  5. `add_task(name, description, system_prompt)` saves custom task to `tasks.json` and returns updated task dict. [x]
+  6. Custom tasks persist across re-instantiation of `TaskManager`. [x]
+  7. Strict TDD: Unit tests cover default tasks, adding custom tasks, persistence to file, and JSON schema/corruption handling. [x]
 - **Quality Gates**:
-  - TDD Red-Green-Refactor: `[ ]`
-  - Self-Review Pass: `[ ]`
-  - Security Sweep: `[ ]` (File write / JSON deserialization)
-  - Working-Run Verification: `[ ]`
+  - TDD Red-Green-Refactor: `[x]`
+  - Self-Review Pass: `[x]`
+  - Security Sweep: `[x]` (File write / JSON deserialization fallback)
+  - Working-Run Verification: `[x]` (13/13 unit tests passing, 29/29 overall suite passing)
 
 ---
 

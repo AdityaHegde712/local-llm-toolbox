@@ -50,7 +50,7 @@ A lightweight, local Windows desktop application interfacing with a local GPU-ac
 ```
 
 ## Active Execution Phase
-**Phase 2: Core Task & Ollama Engine (Backend + CLI-First Parity)**
+**Phase 3: Frontend & Native Desktop Integration**
 
 ## Phased Execution Roadmap
 
@@ -59,11 +59,11 @@ A lightweight, local Windows desktop application interfacing with a local GPU-ac
 - [x] Prior art reviewed (CustomTkinter vs Pywebview Ollama wrappers).
 - [x] Stack locked: Python + Pywebview + Ollama local REST API + Start Menu shortcut.
 
-### Phase 2: Core Engine & CLI Parity [ ]
-- [ ] Task 1: Ollama HTTP client (`src/ollama_client.py`) & spec tests.
-- [ ] Task 2: Task Manager & Storage (`src/task_manager.py`) & spec tests.
-- [ ] Task 3: Headless CLI Runner (`src/cli.py`) & CLI integration tests.
-- **Exit Criteria**: All unit and CLI tests pass; Ollama client handles connection failures gracefully; tasks load and save to JSON.
+### Phase 2: Core Engine & CLI Parity [x]
+- [x] Task 1: Ollama HTTP client (`src/ollama_client.py`) & spec tests (commit `b59bbfe`).
+- [x] Task 2: Task Manager & Storage (`src/task_manager.py`) & spec tests (commit `556eee3`).
+- [x] Task 3: Headless CLI Runner (`src/cli.py`) & CLI integration tests (commit `e053fc5`).
+- **Exit Criteria Met**: 49/49 unit and CLI integration tests pass in 0.12s. Ollama client handles offline connection failures gracefully. Tasks load and save to JSON. CLI execution verified.
 
 ### Phase 3: Frontend & Native Desktop Integration [ ]
 - [ ] Task 4: Pywebview API Bridge (`src/api_bridge.py`) & UI (`src/web/index.html`).

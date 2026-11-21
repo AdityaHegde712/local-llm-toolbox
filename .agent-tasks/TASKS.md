@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: Task 3 (CLI Runner & Tests)
+- Active Task: Task 4 (API Bridge & HTML/JS Frontend)
 - Total Tasks: 7
-- Completed Tasks: 2/7
+- Completed Tasks: 3/7
 
 ---
 
@@ -47,21 +47,21 @@
 ---
 
 ### Task 3: CLI Runner (`src/cli.py`) & Tests
-- **Status**: `[ ]`
+- **Status**: `[x]`
 - **Owner**: `developer` (`backend-engineering`)
 - **Files**: `src/cli.py`, `tests/test_cli.py`
 - **Acceptance Criteria**:
-  1. `python -m src.cli --list-tasks` prints formatted list of available tasks.
-  2. `python -m src.cli --list-models` prints models discovered from Ollama.
-  3. `python -m src.cli --task summarize --input "sample text"` executes task and prints output.
-  4. `python -m src.cli --task generation --prompt "Custom prompt"` executes generation task.
-  5. Supports `--add-task --name "..." --system-prompt "..." --desc "..."`.
-  6. Strict TDD: Tests cover all CLI flag pathways and exit codes.
+  1. `python -m src.cli --list-tasks` prints formatted list of available tasks. [x]
+  2. `python -m src.cli --list-models` prints models discovered from Ollama. [x]
+  3. `python -m src.cli --task summarize --input "sample text"` executes task and prints output. [x]
+  4. `python -m src.cli --task generation --prompt "Custom prompt"` executes generation task. [x]
+  5. Supports `--add-task --name "..." --system-prompt "..." --desc "..."`. [x]
+  6. Strict TDD: Tests cover all CLI flag pathways and exit codes. [x]
 - **Quality Gates**:
-  - TDD Red-Green-Refactor: `[ ]`
-  - Self-Review Pass: `[ ]`
-  - Security Sweep: `[ ]` (CLI argument parsing)
-  - Working-Run Verification: `[ ]`
+  - TDD Red-Green-Refactor: `[x]`
+  - Self-Review Pass: `[x]`
+  - Security Sweep: `[x]` (CLI argument parsing / input validation)
+  - Working-Run Verification: `[x]` (20/20 unit tests passing, 49/49 overall suite passing)
 
 ---
 

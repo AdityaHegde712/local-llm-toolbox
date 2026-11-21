@@ -1,28 +1,28 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: Task 1 (Ollama HTTP Client & Tests)
+- Active Task: Task 2 (Task Manager & Storage & Tests)
 - Total Tasks: 7
-- Completed Tasks: 0/7
+- Completed Tasks: 1/7
 
 ---
 
 ### Task 1: Ollama HTTP Client (`src/ollama_client.py`) & Tests
-- **Status**: `[ ]`
+- **Status**: `[x]`
 - **Owner**: `developer` (`backend-engineering`)
 - **Files**: `src/ollama_client.py`, `tests/test_ollama_client.py`
 - **Acceptance Criteria**:
-  1. `OllamaClient` initializes with default base URL `http://127.0.0.1:11434`.
-  2. `list_models()` queries `GET /api/tags` and returns a list of model name strings.
-  3. `list_models()` returns an empty list and diagnostics when connection fails (Ollama offline).
-  4. `generate(model, prompt, system_prompt)` sends `POST /api/generate` with `stream: false` and returns string response.
-  5. Raises custom exception `OllamaConnectionError` or `OllamaAPIError` with informative messages on failure.
-  6. Strict TDD: Unit tests cover success and error scenarios with mocked HTTP responses.
+  1. `OllamaClient` initializes with default base URL `http://127.0.0.1:11434`. [x]
+  2. `list_models()` queries `GET /api/tags` and returns a list of model name strings. [x]
+  3. `list_models()` returns an empty list and diagnostics when connection fails (Ollama offline). [x]
+  4. `generate(model, prompt, system_prompt)` sends `POST /api/generate` with `stream: false` and returns string response. [x]
+  5. Raises custom exception `OllamaConnectionError` or `OllamaAPIError` with informative messages on failure. [x]
+  6. Strict TDD: Unit tests cover success and error scenarios with mocked HTTP responses. [x]
 - **Quality Gates**:
-  - TDD Red-Green-Refactor: `[ ]`
-  - Self-Review Pass: `[ ]`
-  - Security Sweep: `[ ]` (URL sanitization / external connection)
-  - Working-Run Verification: `[ ]`
+  - TDD Red-Green-Refactor: `[x]`
+  - Self-Review Pass: `[x]`
+  - Security Sweep: `[x]` (URL validation / exception wrapping)
+  - Working-Run Verification: `[x]` (16/16 unit tests passing)
 
 ---
 

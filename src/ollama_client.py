@@ -1,0 +1,201 @@
+"""Ollama HTTP client implementation using Python standard library urllib.
+
+Provides lightweight, synchronous interaction with a local Ollama daemon
+for listing models and generating responses.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import urllib.error
+import urllib.request
+from typing import Any
+
+logger = logging.getLogger(__name__)
+
+
+class OllamaError(Exception):
+    """Base exception for all Ollama client errors."""
+
+
+class OllamaConnectionError(OllamaError):
+    """Raised when network connection to Ollama fails (e.g. server offline or timed out)."""
+
+
+class OllamaAPIError(OllamaError):
+    """Raised when Ollama returns an HTTP error code or malformed response."""
+
+    def __init__(self, message: str, status_code: int | None = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+class OllamaClient:
+    """Client for interfacing with a local Ollama instance via HTTP.
+
+    Attributes:
+        base_url: Base HTTP URL of the Ollama server (e.g. 'http://127.0.0.1:11434').
+        timeout: Network timeout in seconds for HTTP requests.
+        last_error: Diagnostic error message from the most recent failed operation.
+    """
+
+    def __init__(
+        self,
+        base_url: str = "http://127.0.0.1:11434",
+        timeout: float = 30.0,
+    ) -> None:
+        """Initializes the Ollama client.
+
+        Args:
+            base_url: The base URL of the Ollama daemon. Must include http:// or https://.
+            timeout: Network request timeout in seconds. Defaults to 30.0.
+
+        Raises:
+            ValueError: If base_url does not start with http:// or https://.
+        """
+        if not (base_url.startswith("http://") or base_url.startswith("https://")):
+            raise ValueError("Base URL must start with http:// or https://")
+
+        self.base_url = base_url.rstrip("/")
+        self.timeout = timeout
+        self.last_error: str | None = None
+
+    def list_models(self) -> list[str]:
+        """Queries Ollama for currently available/downloaded models.
+
+        Makes a GET request to /api/tags. On connection failure or server error,
+        gracefully records diagnostics in `self.last_error` and returns an empty list.
+
+        Returns:
+            List of model name strings (e.g., ['llama3.2:latest']), or an empty list if offline.
+        """
+        self.last_error = None
+        url = f"{self.base_url}/api/tags"
+        req = urllib.request.Request(url, method="GET")
+
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                raw_bytes = resp.read()
+                data: dict[str, Any] = json.loads(raw_bytes.decode("utf-8"))
+                models_data = data.get("models", [])
+                model_names = [
+                    item.get("name", "")
+                    for item in models_data
+                    if isinstance(item, dict) and item.get("name")
+                ]
+                return model_names
+
+        except urllib.error.HTTPError as err:
+            error_body = ""
+            try:
+                error_body = err.read().decode("utf-8")
+            except Exception:
+                pass
+            diagnostic = f"Ollama HTTP error {err.code} ({err.reason}): {error_body}".strip()
+            self.last_error = diagnostic
+            logger.warning("Failed to list models from Ollama: %s", diagnostic)
+            return []
+
+        except urllib.error.URLError as err:
+            diagnostic = f"Failed to connect to Ollama at {self.base_url}: {err.reason}"
+            self.last_error = diagnostic
+            logger.warning("%s", diagnostic)
+            return []
+
+        except TimeoutError as err:
+            diagnostic = f"Connection to Ollama at {self.base_url} timed out: {err}"
+            self.last_error = diagnostic
+            logger.warning("%s", diagnostic)
+            return []
+
+        except json.JSONDecodeError as err:
+            diagnostic = f"Failed to parse Ollama JSON response: {err}"
+            self.last_error = diagnostic
+            logger.warning("%s", diagnostic)
+            return []
+
+        except Exception as err:
+            diagnostic = f"Unexpected error while listing Ollama models: {err}"
+            self.last_error = diagnostic
+            logger.warning("%s", diagnostic)
+            return []
+
+    def generate(
+        self,
+        model: str,
+        prompt: str,
+        system_prompt: str = "",
+    ) -> str:
+        """Sends a completion request to Ollama and returns the generated text.
+
+        Makes a POST request to /api/generate with stream=False.
+
+        Args:
+            model: The name of the model to execute (e.g. 'llama3.2').
+            prompt: User prompt / text input for the model.
+            system_prompt: Optional system instruction prompt to guide model behavior.
+
+        Returns:
+            The generated response string.
+
+        Raises:
+            ValueError: If model is empty.
+            OllamaConnectionError: If network connection fails or times out.
+            OllamaAPIError: If Ollama responds with an HTTP error code or malformed JSON.
+        """
+        if not model or not model.strip():
+            raise ValueError("Model name cannot be empty")
+
+        url = f"{self.base_url}/api/generate"
+        payload = {
+            "model": model,
+            "prompt": prompt,
+            "system": system_prompt,
+            "stream": False,
+        }
+        encoded_data = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=encoded_data,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                raw_bytes = resp.read()
+
+        except urllib.error.HTTPError as err:
+            error_body = ""
+            try:
+                error_body = err.read().decode("utf-8")
+            except Exception:
+                pass
+            msg = f"Ollama HTTP error {err.code}: {error_body or err.reason}"
+            logger.error(msg)
+            raise OllamaAPIError(msg, status_code=err.code) from err
+
+        except urllib.error.URLError as err:
+            msg = f"Failed to connect to Ollama at {self.base_url}: {err.reason}"
+            logger.error(msg)
+            raise OllamaConnectionError(msg) from err
+
+        except TimeoutError as err:
+            msg = f"Request to Ollama at {self.base_url} timed out: {err}"
+            logger.error(msg)
+            raise OllamaConnectionError(msg) from err
+
+        except Exception as err:
+            msg = f"Unexpected network error communicating with Ollama: {err}"
+            logger.error(msg)
+            raise OllamaConnectionError(msg) from err
+
+        try:
+            response_json: dict[str, Any] = json.loads(raw_bytes.decode("utf-8"))
+        except json.JSONDecodeError as err:
+            msg = f"Failed to parse Ollama response JSON: {err}"
+            logger.error(msg)
+            raise OllamaAPIError(msg) from err
+
+        return str(response_json.get("response", ""))

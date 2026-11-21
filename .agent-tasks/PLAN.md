@@ -50,7 +50,7 @@ A lightweight, local Windows desktop application interfacing with a local GPU-ac
 ```
 
 ## Active Execution Phase
-**Phase 3: Frontend & Native Desktop Integration**
+**Complete (Shipped & Hardened)**
 
 ## Phased Execution Roadmap
 
@@ -66,14 +66,14 @@ A lightweight, local Windows desktop application interfacing with a local GPU-ac
 - **Exit Criteria Met**: 49/49 unit and CLI integration tests pass in 0.12s. Ollama client handles offline connection failures gracefully. Tasks load and save to JSON. CLI execution verified.
 
 ### Phase 3: Frontend & Native Desktop Integration [x]
-- [x] Task 4: Pywebview API Bridge (`src/api_bridge.py`) & UI (`src/web/index.html`).
-- [x] Task 5: Desktop App Entrypoint (`src/app.py`), `run.bat`, and Start Menu installer (`scripts/install_shortcut.ps1`).
+- [x] Task 4: Pywebview API Bridge (`src/api_bridge.py`) & UI (`src/web/index.html`) (commit `dc1f220`).
+- [x] Task 5: Desktop App Entrypoint (`src/app.py`), `run.bat`, and Start Menu installer (`scripts/install_shortcut.ps1`) (commit `9d2fc1a`).
 - **Exit Criteria Met**: Pywebview window entrypoint configured with ApiBridge; UI executes Ollama tasks; custom tasks save to `tasks.json`; Start Menu shortcut script creates valid `.lnk`; 73/73 tests passing.
 
-### Phase 4: Working-Run Verification & End-to-End Walkthrough [ ]
-- [ ] Task 6: Live system verification with running/mocked Ollama; test task creation and ephemeral prompt tweaking.
-- **Exit Criteria**: End-to-end working run verified; evidence documented.
+### Phase 4: Working-Run Verification & End-to-End Walkthrough [x]
+- [x] Task 6: Live system verification with running/mocked Ollama; test task creation, ephemeral prompt tweaking, and shortcut installation.
+- **Exit Criteria Met**: End-to-end working run verified; CLI routes tested; Windows Start Menu shortcut verified on disk at `C:\Users\hifia\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\General LLM.lnk`.
 
-### Phase 5: Production Readiness & Codebase Curation [ ]
-- [ ] Task 7: Production-readiness audit and `CODEBASE.md` generation.
-- **Exit Criteria**: Production-readiness review and codebase documentation complete.
+### Phase 5: Production Readiness & Codebase Curation [x]
+- [x] Task 7: Production-readiness audit (`PRODUCTION_READINESS_REVIEW.md`) and comprehensive documentation (`CODEBASE.md`).
+- **Exit Criteria Met**: Production-readiness review and authoritative codebase architecture documentation generated.

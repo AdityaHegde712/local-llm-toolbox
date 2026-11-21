@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: Task 6 (Working-Run Verification & End-to-End Walkthrough)
+- Active Task: Completed (All tasks delivered)
 - Total Tasks: 7
-- Completed Tasks: 5/7
+- Completed Tasks: 7/7
 
 ---
 
@@ -111,23 +111,23 @@
 ---
 
 ### Task 6: Working-Run Verification & End-to-End Walkthrough
-- **Status**: `[ ]`
+- **Status**: `[x]`
 - **Owner**: Primary Orchestrator
 - **Files**: Full project
 - **Acceptance Criteria**:
   1. End-to-end verification of model discovery, task execution, prompt tweaking, task addition, and shortcut creation.
   2. Document working run evidence.
 - **Quality Gates**:
-  - Working-run Verification: `[ ]`
+  - Working-run Verification: `[x]`
 
 ---
 
 ### Task 7: Production Readiness Review & Codebase Curation
-- **Status**: `[ ]`
+- **Status**: `[x]`
 - **Owner**: Primary Orchestrator (`production-readiness-review`, `codebase-curator`)
-- **Files**: `CODEBASE.md`, audit reports
+- **Files**: `CODEBASE.md`, `PRODUCTION_READINESS_REVIEW.md`
 - **Acceptance Criteria**:
   1. Production readiness audit passed.
   2. Comprehensive `CODEBASE.md` created.
 - **Quality Gates**:
-  - Review Pass: `[ ]`
+  - Review Pass: `[x]`

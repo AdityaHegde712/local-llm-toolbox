@@ -131,3 +131,19 @@
   2. Comprehensive `CODEBASE.md` created.
 - **Quality Gates**:
   - Review Pass: `[x]`
+
+---
+
+### Task 8: Bug Fix B-001 (Launcher `sys.path` Anchoring & `run.bat` Error Trapping)
+- **Status**: `[x]`
+- **Owner**: `developer`
+- **Files**: `src/app.py`, `run.bat`, `tests/test_launcher.py`, `docs/BUGLOG.md`
+- **Acceptance Criteria**:
+  1. Regression test in `tests/test_launcher.py` verifies direct script execution without `ModuleNotFoundError`. [x]
+  2. `src/app.py` resolves project root via `pathlib.Path` and inserts into `sys.path` before imports. [x]
+  3. `run.bat` switches execution to `python -m src.app %*` and traps `%ERRORLEVEL%` with pause. [x]
+  4. `docs/BUGLOG.md` updated with B-001 entry. [x]
+  5. All 74 unit tests passing. [x]
+- **Quality Gates**:
+  - TDD Red-Green-Refactor: `[x]`
+  - Working-Run Verification: `[x]` (74/74 passing)

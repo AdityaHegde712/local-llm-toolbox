@@ -1,7 +1,14 @@
 """src/app.py - Desktop Application Entrypoint using Pywebview.
 """
 from pathlib import Path
+import sys
 from typing import Optional, Union
+
+# Ensure project root is in sys.path when executed directly as a script
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
 import webview
 
 from src.api_bridge import ApiBridge
@@ -43,6 +50,8 @@ def create_app_window(
 def main() -> None:
     """Application entrypoint: creates window and starts webview event loop."""
     create_app_window()
+    if "--headless" in sys.argv or "--dry-run" in sys.argv:
+        return
     webview.start()
 
 

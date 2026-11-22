@@ -67,7 +67,7 @@ def test_app_main_entrypoint():
 
 
 def test_run_bat_structure():
-    """Verify run.bat exists, changes to project root, and launches src/app.py."""
+    """Verify run.bat exists, changes to project root, and launches src.app."""
     project_root = Path(__file__).resolve().parent.parent
     run_bat = project_root / "run.bat"
 
@@ -76,8 +76,32 @@ def test_run_bat_structure():
 
     assert "@echo off" in content.lower()
     assert "%~dp0" in content, "run.bat should switch directory using %~dp0"
-    assert "src/app.py" in content or "src\\app.py" in content
+    assert "src.app" in content or "src/app.py" in content or "src\\app.py" in content
     assert "python" in content.lower()
+    assert "[ERROR]" in content, "run.bat should provide error messaging"
+    assert "pause" in content.lower(), "run.bat should pause on failure to display error"
+
+
+def test_direct_script_execution_regression():
+    """Verify executing src/app.py directly does not fail with ModuleNotFoundError.
+
+    Regression test for defect B-001: when launched directly via 'python src/app.py',
+    sys.path[0] is set to src/, causing 'from src.api_bridge' to raise ModuleNotFoundError.
+    """
+    project_root = Path(__file__).resolve().parent.parent
+    app_path = project_root / "src" / "app.py"
+
+    cmd = [sys.executable, str(app_path), "--headless"]
+    result = subprocess.run(
+        cmd,
+        cwd=str(project_root),
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+
+    assert "ModuleNotFoundError: No module named 'src'" not in result.stderr
+    assert result.returncode == 0, f"Script failed with output: {result.stdout}\n{result.stderr}"
 
 
 def test_install_shortcut_ps1_script_content():

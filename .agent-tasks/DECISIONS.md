@@ -46,3 +46,9 @@
 - **Context**: User Decision Profile requires CLI-First parity for all backend capabilities.
 - **Decision**: Implement `src/cli.py` exposing full task execution, model listing, and task listing via command line.
 - **Rationale**: Enables deterministic automated verification and headless execution without GUI dependencies.
+
+## D-007: Script vs Module Execution Path Anchoring & Batch Error Trapping
+- **Status**: Locked
+- **Context**: When executed directly via `python src/app.py` or double-clicking `run.bat`, Python sets `sys.path[0]` to `src/`, causing absolute package imports (`from src...`) to fail with `ModuleNotFoundError`.
+- **Decision**: Prepend `PROJECT_ROOT` to `sys.path` in `src/app.py` before package imports, configure `run.bat` to launch via `python -m src.app %*`, and trap `%ERRORLEVEL%` with a console pause on failure.
+- **Rationale**: Dual-defense mechanism ensuring both direct script execution and batch file invocation succeed, while preserving crash diagnostics for users.

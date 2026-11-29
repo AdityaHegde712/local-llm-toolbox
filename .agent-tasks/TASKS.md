@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: Task 10 (Built-in `OCR` Task & External OCR API Client)
+- Active Task: Task 11 (Bridge & CLI Multimodal/OCR Support)
 - Total Tasks: 12
-- Completed Tasks: 9/12
+- Completed Tasks: 10/12
 
 ---
 
@@ -166,17 +166,17 @@
 ---
 
 ### Task 10: Built-in `OCR` Task & External OCR API Client (`src/task_manager.py`, `src/ocr_api_client.py`, `.env.example`)
-- **Status**: `[ ]`
+- **Status**: `[x]`
 - **Owner**: `developer` (`backend-engineering`)
 - **Files**: `src/task_manager.py`, `src/ocr_api_client.py`, `.env.example`, `tests/test_task_manager.py`, `tests/test_ocr_api_client.py`
 - **Acceptance Criteria**:
-  1. `TaskManager` adds built-in `"OCR"` task (`is_builtin=True`) instructing clean Markdown-formatted text/table extraction.
-  2. `src/ocr_api_client.py` implements `OCRApiClient` using stdlib `urllib.request` for OpenAI-compatible `/v1/chat/completions` vision requests (`OCR_API_BASE_URL`, `OCR_API_KEY`, `OCR_API_MODEL`).
-  3. `.env.example` created with placeholder variables (`OCR_API_BASE_URL`, `OCR_API_KEY`, `OCR_API_MODEL`). Never touch `.env`.
-  4. Strict TDD: Unit tests cover built-in OCR task and `OCRApiClient` success/missing-config/error paths.
+  1. `TaskManager` adds built-in `"OCR"` task (`is_builtin=True`) instructing clean Markdown-formatted text/table extraction. [x]
+  2. `src/ocr_api_client.py` implements `OCRApiClient` using stdlib `urllib.request` for OpenAI-compatible `/v1/chat/completions` vision requests (`OCR_API_BASE_URL`, `OCR_API_KEY`, `OCR_API_MODEL`). [x]
+  3. `.env.example` created with placeholder variables (`OCR_API_BASE_URL`, `OCR_API_KEY`, `OCR_API_MODEL`). Never touch `.env`. [x]
+  4. Strict TDD: Unit tests cover built-in OCR task and `OCRApiClient` success/missing-config/error paths. [x]
 - **Quality Gates**:
-  - TDD Red-Green-Refactor: `[ ]`
-  - Working-Run Verification: `[ ]`
+  - TDD Red-Green-Refactor: `[x]`
+  - Working-Run Verification: `[x]` (10/10 new OCR API client tests + 13/13 task manager tests passing, 87/87 overall suite passing)
 
 ---
 

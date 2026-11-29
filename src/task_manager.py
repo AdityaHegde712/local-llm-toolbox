@@ -29,6 +29,16 @@ BUILTIN_TASKS: List[Dict[str, Any]] = [
         ),
         "is_builtin": True,
     },
+    {
+        "name": "OCR",
+        "description": "Extract text and structure from an image formatted cleanly as Markdown.",
+        "system_prompt": (
+            "You are a precise OCR assistant. Transcribe all visible text from the provided image "
+            "accurately without hallucinating or inventing content. Preserve document structure, "
+            "including headings, paragraphs, lists, and tables, and output clean, valid Markdown."
+        ),
+        "is_builtin": True,
+    },
 ]
 
 

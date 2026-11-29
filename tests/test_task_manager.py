@@ -8,7 +8,7 @@ from src.task_manager import TaskManager
 
 
 def test_default_builtin_tasks(tmp_path: Path) -> None:
-    """Verifies default built-in tasks ('Summarize' and 'Generation') are present."""
+    """Verifies default built-in tasks ('Summarize', 'Generation', and 'OCR') are present."""
     storage_file = tmp_path / "tasks.json"
     tm = TaskManager(storage_path=storage_file)
     tasks = tm.list_tasks()
@@ -16,6 +16,7 @@ def test_default_builtin_tasks(tmp_path: Path) -> None:
     task_names = [t["name"] for t in tasks]
     assert "Summarize" in task_names
     assert "Generation" in task_names
+    assert "OCR" in task_names
 
     summarize = tm.get_task("Summarize")
     assert summarize is not None
@@ -28,6 +29,13 @@ def test_default_builtin_tasks(tmp_path: Path) -> None:
     assert generation["is_builtin"] is True
     assert len(generation["system_prompt"]) > 0
     assert len(generation["description"]) > 0
+
+    ocr = tm.get_task("OCR")
+    assert ocr is not None
+    assert ocr["is_builtin"] is True
+    assert ocr["description"] == "Extract text and structure from an image formatted cleanly as Markdown."
+    assert "markdown" in ocr["system_prompt"].lower()
+    assert "hallucinat" in ocr["system_prompt"].lower()
 
 
 def test_task_attributes_structure(tmp_path: Path) -> None:
@@ -176,8 +184,12 @@ def test_delete_builtin_task_raises_error(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="Cannot delete built-in task"):
         tm.delete_task("generation")
 
+    with pytest.raises(ValueError, match="Cannot delete built-in task"):
+        tm.delete_task("ocr")
+
     assert tm.get_task("Summarize") is not None
     assert tm.get_task("Generation") is not None
+    assert tm.get_task("OCR") is not None
 
 
 def test_corrupted_json_handling(tmp_path: Path) -> None:
@@ -189,9 +201,10 @@ def test_corrupted_json_handling(tmp_path: Path) -> None:
     tasks = tm.list_tasks()
 
     # Built-ins must still be accessible
-    assert len(tasks) == 2
+    assert len(tasks) == 3
     assert tm.get_task("Summarize") is not None
     assert tm.get_task("Generation") is not None
+    assert tm.get_task("OCR") is not None
 
     # Can safely add tasks and repair/overwrite storage
     tm.add_task("NewTask", "Desc", "Prompt")
@@ -205,7 +218,7 @@ def test_corrupted_non_list_json_handling(tmp_path: Path) -> None:
 
     tm = TaskManager(storage_path=storage_file)
     assert tm.get_task("Summarize") is not None
-    assert len(tm.list_tasks()) == 2
+    assert len(tm.list_tasks()) == 3
 
 
 def test_corrupted_records_within_list(tmp_path: Path) -> None:
@@ -227,7 +240,7 @@ def test_corrupted_records_within_list(tmp_path: Path) -> None:
     assert "ValidTask" in task_names
     assert "Incomplete" not in task_names
     assert "NoPrompt" not in task_names
-    assert len(tasks) == 3  # Summarize, Generation, ValidTask
+    assert len(tasks) == 4  # Summarize, Generation, OCR, ValidTask
 
 
 def test_storage_parent_directory_creation(tmp_path: Path) -> None:

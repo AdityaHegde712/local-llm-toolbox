@@ -433,6 +433,88 @@
       color: var(--text-dim);
       margin-top: 4px;
     }
+
+    /* OCR & Image Input Section */
+    .optional-toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .optional-toggle-row input[type="checkbox"] {
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .ocr-section {
+      margin-top: 14px;
+      padding: 14px;
+      background-color: #171717;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+    }
+
+    .dropzone {
+      border: 2px dashed #3a3a3a;
+      border-radius: var(--radius);
+      padding: 20px 14px;
+      text-align: center;
+      cursor: pointer;
+      background-color: #141414;
+      color: var(--text-muted);
+      font-size: 13px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .dropzone:hover,
+    .dropzone:focus,
+    .dropzone.dragover {
+      border-color: var(--border-focus);
+      background-color: #1a2233;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    .image-preview-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 10px;
+      background-color: #141414;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+    }
+
+    #imagePreview {
+      max-height: 220px;
+      max-width: 100%;
+      object-fit: contain;
+      border-radius: 4px;
+      border: 1px solid var(--border-color);
+      background-color: #0f0f0f;
+    }
+
+    .image-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .image-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      word-break: break-all;
+    }
   </style>
 </head>
 <body>
@@ -496,6 +578,41 @@
           <div class="collapsible-body">
             <textarea id="systemPromptInput" rows="3" placeholder="System prompt instructions for this execution..."></textarea>
             <div class="hint-text">Changes made here apply only to the current run and do not overwrite the base task.</div>
+          </div>
+        </div>
+
+        <!-- Optional Image Attachment Toggle (for non-OCR tasks) -->
+        <label id="attachImageToggleRow" class="optional-toggle-row" for="attachImageToggle">
+          <input type="checkbox" id="attachImageToggle">
+          <span>Attach Image (Optional Multimodal Input)</span>
+        </label>
+
+        <!-- OCR & Image Input Section -->
+        <div id="ocrSection" class="ocr-section" style="display: none;">
+          <div id="ocrProviderGroup" class="form-group">
+            <label for="ocrProviderSelect">OCR Provider</label>
+            <select id="ocrProviderSelect">
+              <option value="ollama">Local Ollama (Vision)</option>
+              <option value="api">External OCR API (.env)</option>
+            </select>
+            <span id="ocrApiHint" class="hint-text" style="display: none;">
+              Uses .env configuration: OCR_API_BASE_URL, OCR_API_KEY, OCR_API_MODEL.
+            </span>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="imageFileInput">Image Input</label>
+            <input type="file" id="imageFileInput" accept="image/*" hidden>
+            <div id="imageDropzone" class="dropzone" tabindex="0" role="button" aria-label="Select, drop, or paste an image">
+              <div>Click to select an image, drag &amp; drop here, or press <strong>Ctrl+V</strong> to paste from clipboard.</div>
+            </div>
+            <div id="imagePreviewWrap" class="image-preview-wrap" style="display: none;">
+              <img id="imagePreview" alt="Selected image preview">
+              <div class="image-meta-row">
+                <span id="imageMeta" class="image-meta"></span>
+                <button type="button" id="clearImageBtn" class="btn btn-danger">Clear Image</button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -577,6 +694,7 @@
     let currentTasks = [];
     let currentModels = [];
     let activeTask = null;
+    let currentImageBase64 = '';
 
     // Fallback Mock API for standalone browser testing/preview
     function initMockApi() {
@@ -586,7 +704,7 @@
       if (!window.pywebview.api) {
         window.pywebview.api = {
           get_models: async () => ({
-            models: ["llama3.2:latest", "mistral:latest"],
+            models: ["llama3.2:latest", "qwen2.5vl:3b", "mistral:latest"],
             default: "llama3.2:latest",
             error: null
           }),
@@ -602,6 +720,12 @@
               description: "Creative and direct general-purpose text generation without mandatory input text.",
               system_prompt: "You are a versatile, creative, and precise AI assistant. Follow user instructions directly, reason step-by-step when appropriate, and produce clear, comprehensive, and high-quality responses.",
               is_builtin: true
+            },
+            {
+              name: "OCR",
+              description: "Extract text, tables, and structure from an image into clean Markdown.",
+              system_prompt: "You are a precise OCR engine. Extract all visible text, tables, and headings from the image into clean, well-formatted Markdown without adding commentary.",
+              is_builtin: true
             }
           ]),
           add_task: async (name, desc, prompt) => {
@@ -616,10 +740,20 @@
           delete_task: async (name) => {
             return { success: true, error: null };
           },
-          run_task: async (taskName, model, systemPrompt, inputText) => {
+          run_task: async (taskName, model, systemPrompt, inputText, imageBase64, ocrProvider) => {
             await new Promise(r => setTimeout(r, 600));
             if (taskName.toLowerCase() === "summarize" && (!inputText || !inputText.trim())) {
               return { success: false, output: "", error: "Input text cannot be blank for Summarize task." };
+            }
+            if (taskName.toLowerCase() === "ocr" && (!imageBase64 || !imageBase64.trim())) {
+              return { success: false, output: "", error: "An image is required for the OCR task." };
+            }
+            if (taskName.toLowerCase() === "ocr") {
+              return {
+                success: true,
+                output: `# Mock OCR Output (${ocrProvider || "ollama"})\n\nModel: ${model || "qwen2.5vl:3b"}\nImage payload length: ${imageBase64.length} chars\nInstructions: ${inputText || "(None)"}`,
+                error: null
+              };
             }
             return {
               success: true,
@@ -673,6 +807,18 @@
     const promptCollapsible = document.getElementById('promptCollapsible');
     const systemPromptInput = document.getElementById('systemPromptInput');
     const resetPromptBtn = document.getElementById('resetPromptBtn');
+    const attachImageToggleRow = document.getElementById('attachImageToggleRow');
+    const attachImageToggle = document.getElementById('attachImageToggle');
+    const ocrSection = document.getElementById('ocrSection');
+    const ocrProviderGroup = document.getElementById('ocrProviderGroup');
+    const ocrProviderSelect = document.getElementById('ocrProviderSelect');
+    const ocrApiHint = document.getElementById('ocrApiHint');
+    const imageFileInput = document.getElementById('imageFileInput');
+    const imageDropzone = document.getElementById('imageDropzone');
+    const imagePreviewWrap = document.getElementById('imagePreviewWrap');
+    const imagePreview = document.getElementById('imagePreview');
+    const imageMeta = document.getElementById('imageMeta');
+    const clearImageBtn = document.getElementById('clearImageBtn');
     const textInput = document.getElementById('textInput');
     const textInputLabel = document.getElementById('textInputLabel');
     const inputRequirementHint = document.getElementById('inputRequirementHint');
@@ -813,6 +959,114 @@
       onTaskSelectionChange();
     }
 
+    function autoSelectVisionModel() {
+      const visionModel = currentModels.find(m => {
+        const lower = m.toLowerCase();
+        return lower.includes('vl') || lower.includes('vision');
+      });
+      if (visionModel) {
+        modelSelect.value = visionModel;
+      }
+    }
+
+    function updateOcrProviderHint() {
+      ocrApiHint.style.display = ocrProviderSelect.value === 'api' ? 'block' : 'none';
+    }
+
+    ocrProviderSelect.addEventListener('change', updateOcrProviderHint);
+
+    attachImageToggle.addEventListener('change', () => {
+      if (activeTask && activeTask.name.toLowerCase() !== 'ocr') {
+        ocrSection.style.display = attachImageToggle.checked ? 'block' : 'none';
+      }
+    });
+
+    function clearSelectedImage() {
+      currentImageBase64 = '';
+      imageFileInput.value = '';
+      imagePreview.removeAttribute('src');
+      imageMeta.textContent = '';
+      imagePreviewWrap.style.display = 'none';
+      imageDropzone.style.display = 'block';
+    }
+
+    function handleImageFile(file, fallbackName = 'pasted-image.png') {
+      if (!file || !file.type || !file.type.startsWith('image/')) {
+        runErrorBanner.textContent = 'Unsupported file type. Please provide an image file.';
+        runErrorBanner.style.display = 'flex';
+        return;
+      }
+      runErrorBanner.style.display = 'none';
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const dataUrl = String(event.target.result || '');
+        const commaIdx = dataUrl.indexOf(';base64,');
+        currentImageBase64 = commaIdx !== -1 ? dataUrl.slice(commaIdx + 8) : dataUrl;
+
+        const fileName = file.name || fallbackName;
+        imagePreview.onload = () => {
+          imageMeta.textContent = `${fileName} (${imagePreview.naturalWidth}x${imagePreview.naturalHeight})`;
+        };
+        imagePreview.src = dataUrl;
+        imageMeta.textContent = fileName;
+        imageDropzone.style.display = 'none';
+        imagePreviewWrap.style.display = 'flex';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    imageDropzone.addEventListener('click', () => imageFileInput.click());
+    imageDropzone.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        imageFileInput.click();
+      }
+    });
+
+    imageFileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files.length > 0) {
+        handleImageFile(e.target.files[0]);
+      }
+    });
+
+    imageDropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      imageDropzone.classList.add('dragover');
+    });
+
+    imageDropzone.addEventListener('dragleave', () => {
+      imageDropzone.classList.remove('dragover');
+    });
+
+    imageDropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      imageDropzone.classList.remove('dragover');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        handleImageFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    document.addEventListener('paste', (e) => {
+      const runTab = document.getElementById('tab-run');
+      const isRunTabActive = runTab && runTab.classList.contains('active');
+      const isOcrActive = activeTask && activeTask.name.toLowerCase() === 'ocr';
+      if (!isRunTabActive || (!isOcrActive && !attachImageToggle.checked)) {
+        return;
+      }
+      const items = e.clipboardData && e.clipboardData.items ? Array.from(e.clipboardData.items) : [];
+      const imageItem = items.find(item => item.type && item.type.startsWith('image/'));
+      if (imageItem) {
+        e.preventDefault();
+        const file = imageItem.getAsFile();
+        if (file) {
+          handleImageFile(file, 'clipboard-image.png');
+        }
+      }
+    });
+
+    clearImageBtn.addEventListener('click', clearSelectedImage);
+
     function onTaskSelectionChange() {
       const selectedName = taskSelect.value;
       activeTask = currentTasks.find(t => t.name === selectedName) || currentTasks[0] || null;
@@ -820,19 +1074,35 @@
       if (activeTask) {
         taskDescHint.textContent = activeTask.description || '';
         systemPromptInput.value = activeTask.system_prompt || '';
+        const lowerName = activeTask.name.toLowerCase();
 
-        if (activeTask.name.toLowerCase() === 'summarize') {
-          textInputLabel.textContent = 'Input Text (Required)';
-          inputRequirementHint.textContent = 'Required: Provide text to summarize.';
-          textInput.placeholder = 'Paste or type text to summarize here...';
-        } else if (activeTask.name.toLowerCase() === 'generation') {
-          textInputLabel.textContent = 'User Prompt / Input (Optional)';
-          inputRequirementHint.textContent = 'Optional: Leave blank to use system prompt instructions or provide user instructions.';
-          textInput.placeholder = 'Enter instructions or prompt (optional for generation)...';
+        if (lowerName === 'ocr') {
+          attachImageToggleRow.style.display = 'none';
+          ocrSection.style.display = 'block';
+          ocrProviderGroup.style.display = 'flex';
+          updateOcrProviderHint();
+          autoSelectVisionModel();
+          textInputLabel.textContent = 'Additional Instructions (Optional)';
+          inputRequirementHint.textContent = 'Optional: Add extraction guidance (e.g. table formatting or specific fields).';
+          textInput.placeholder = 'Optional: e.g. Focus on extracting the pricing table...';
         } else {
-          textInputLabel.textContent = 'Input Text / Prompt';
-          inputRequirementHint.textContent = 'Input text passed to the LLM.';
-          textInput.placeholder = 'Enter input text or prompt here...';
+          attachImageToggleRow.style.display = 'flex';
+          ocrProviderGroup.style.display = 'none';
+          ocrSection.style.display = attachImageToggle.checked ? 'block' : 'none';
+
+          if (lowerName === 'summarize') {
+            textInputLabel.textContent = 'Input Text (Required)';
+            inputRequirementHint.textContent = 'Required: Provide text to summarize.';
+            textInput.placeholder = 'Paste or type text to summarize here...';
+          } else if (lowerName === 'generation') {
+            textInputLabel.textContent = 'User Prompt / Input (Optional)';
+            inputRequirementHint.textContent = 'Optional: Leave blank to use system prompt instructions or provide user instructions.';
+            textInput.placeholder = 'Enter instructions or prompt (optional for generation)...';
+          } else {
+            textInputLabel.textContent = 'Input Text / Prompt';
+            inputRequirementHint.textContent = 'Input text passed to the LLM.';
+            textInput.placeholder = 'Enter input text or prompt here...';
+          }
         }
       }
     }
@@ -971,10 +1241,16 @@
 
       const ephemeralPrompt = systemPromptInput.value;
       const inputTextVal = textInput.value;
+      const ocrProvider = ocrProviderSelect.value || 'ollama';
 
       // Client-side quick check
       if (taskName.toLowerCase() === 'summarize' && !inputTextVal.trim()) {
         runErrorBanner.textContent = 'Input text cannot be blank for the Summarize task.';
+        runErrorBanner.style.display = 'flex';
+        return;
+      }
+      if (taskName.toLowerCase() === 'ocr' && !currentImageBase64) {
+        runErrorBanner.textContent = 'Please upload, drop, or paste an image before running the OCR task.';
         runErrorBanner.style.display = 'flex';
         return;
       }
@@ -987,7 +1263,7 @@
 
       try {
         const api = await getApi();
-        const res = await api.run_task(taskName, selectedModel, ephemeralPrompt, inputTextVal);
+        const res = await api.run_task(taskName, selectedModel, ephemeralPrompt, inputTextVal, currentImageBase64, ocrProvider);
 
         if (res.success) {
           outputArea.value = res.output;

@@ -453,3 +453,22 @@ def test_run_task_non_ocr_with_image_passes_images(
         system_prompt="Describe image.",
         images=["QUJD"],
     )
+
+
+def test_frontend_html_contains_ocr_ui_and_six_arg_bridge_call() -> None:
+    """Verify src/web/index.html exposes OCR UI controls and 6-arg run_task call."""
+    from pathlib import Path
+
+    html_path = Path(__file__).resolve().parent.parent / "src" / "web" / "index.html"
+    content = html_path.read_text(encoding="utf-8")
+
+    assert 'id="ocrProviderSelect"' in content
+    assert 'value="ollama"' in content
+    assert 'value="api"' in content
+    assert 'id="imageFileInput"' in content
+    assert 'accept="image/*"' in content
+    assert 'id="imageDropzone"' in content
+    assert 'id="imagePreview"' in content
+    assert 'id="clearImageBtn"' in content
+    assert "api.run_task(taskName, selectedModel, ephemeralPrompt, inputTextVal, currentImageBase64, ocrProvider)" in content
+

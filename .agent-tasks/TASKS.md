@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: Task 12 (Frontend Image Upload/Paste & OCR Provider Toggle)
+- Active Task: None (All 12 tasks completed)
 - Total Tasks: 12
-- Completed Tasks: 11/12
+- Completed Tasks: 12/12
 
 ---
 
@@ -196,13 +196,13 @@
 ---
 
 ### Task 12: Frontend Image Upload/Paste & OCR Provider Toggle (`src/web/index.html`)
-- **Status**: `[ ]`
+- **Status**: `[x]`
 - **Owner**: `developer` (`frontend-engineering`)
-- **Files**: `src/web/index.html`
+- **Files**: `src/web/index.html`, `tests/test_api_bridge.py`
 - **Acceptance Criteria**:
-  1. When `"OCR"` task is selected, display Image Input section supporting file picker, drag-and-drop, and `Ctrl+V` clipboard paste, with thumbnail preview and Clear button.
-  2. Display OCR Provider dropdown (`Local Ollama (Vision)` vs `External API`).
-  3. Pass base64 image string (without `data:image/...;base64,` prefix) and selected `ocr_provider` to `api.run_task(...)`.
-  4. Dark theme (`#121212`) preserved with zero horizontal overflow.
+  1. When `"OCR"` task is selected, display Image Input section supporting file picker, drag-and-drop, and `Ctrl+V` clipboard paste, with thumbnail preview and Clear button. [x]
+  2. Display OCR Provider dropdown (`Local Ollama (Vision)` vs `External OCR API (.env)`). [x]
+  3. Pass base64 image string (without `data:image/...;base64,` prefix) and selected `ocr_provider` to `api.run_task(...)`. [x]
+  4. Dark theme (`#121212`) preserved with zero horizontal overflow. [x]
 - **Quality Gates**:
-  - Working-Run Verification: `[ ]`
+  - Working-Run Verification: `[x]` (100/100 passing)

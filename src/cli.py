@@ -8,9 +8,13 @@ new custom tasks.
 from __future__ import annotations
 
 import argparse
+import base64
 import sys
+from pathlib import Path
 from typing import List, Optional, Sequence
 
+from src.api_bridge import ApiBridge
+from src.ocr_api_client import OCRApiClient
 from src.ollama_client import OllamaClient, OllamaError
 from src.task_manager import TaskManager
 
@@ -79,6 +83,18 @@ def build_parser() -> argparse.ArgumentParser:
         type=str,
         default="",
         help="Description of the new task.",
+    )
+    parser.add_argument(
+        "--image",
+        type=str,
+        default=None,
+        help="Optional path to an image file for multimodal or OCR tasks.",
+    )
+    parser.add_argument(
+        "--ocr-provider",
+        choices=["ollama", "api"],
+        default="ollama",
+        help="OCR backend provider when running the OCR task (default: ollama).",
     )
     return parser
 
@@ -167,8 +183,11 @@ def handle_run_task(
     input_text: Optional[str],
     model: Optional[str],
     system_prompt_override: Optional[str],
+    image_path: Optional[str] = None,
+    ocr_provider: str = "ollama",
+    ocr_api_client: Optional[OCRApiClient] = None,
 ) -> int:
-    """Execute a task using OllamaClient.
+    """Execute a task using ApiBridge (routing to OllamaClient or OCRApiClient).
 
     Args:
         task_manager: TaskManager instance.
@@ -177,46 +196,44 @@ def handle_run_task(
         input_text: Text input or user prompt.
         model: Model name override or None for auto-selection.
         system_prompt_override: Ephemeral system prompt override.
+        image_path: Optional path to an image file.
+        ocr_provider: OCR backend provider ('ollama' or 'api').
+        ocr_api_client: Optional OCRApiClient instance.
 
     Returns:
         0 on success, 1 on validation, connection, or execution error.
     """
-    task = task_manager.get_task(task_name)
-    if not task:
-        sys.stderr.write(f"Error: Task '{task_name}' not found.\n")
-        return 1
-
-    # Validation: Summarize task strictly requires input
-    if task_name.strip().lower() == "summarize":
-        if input_text is None or not input_text.strip():
-            sys.stderr.write("Error: Task 'summarize' requires input text via --input.\n")
+    image_base64 = ""
+    if image_path:
+        img_file = Path(image_path)
+        if not img_file.is_file():
+            sys.stderr.write(f"Error: Image file not found: {image_path}\n")
+            return 1
+        try:
+            image_base64 = base64.b64encode(img_file.read_bytes()).decode("ascii")
+        except OSError as exc:
+            sys.stderr.write(f"Error: Failed to read image file '{image_path}': {exc}\n")
             return 1
 
-    prompt = input_text if input_text is not None else ""
-    effective_system_prompt = (
-        system_prompt_override if system_prompt_override is not None else task.get("system_prompt", "")
+    bridge = ApiBridge(
+        ollama_client=ollama_client,
+        task_manager=task_manager,
+        ocr_api_client=ocr_api_client if ocr_api_client is not None else OCRApiClient(),
     )
-
-    # Model resolution: explicit model -> auto-detect first model -> fallback "llama3.2"
-    selected_model = model
-    if not selected_model:
-        available_models = ollama_client.list_models()
-        if available_models:
-            selected_model = available_models[0]
-        else:
-            selected_model = "llama3.2"
-
-    try:
-        response = ollama_client.generate(
-            model=selected_model,
-            prompt=prompt,
-            system_prompt=effective_system_prompt,
-        )
-        print(response)
-        return 0
-    except OllamaError as exc:
-        sys.stderr.write(f"Error: {exc}\n")
+    result = bridge.run_task(
+        task_name=task_name,
+        model=model or "",
+        system_prompt=system_prompt_override or "",
+        input_text=input_text or "",
+        image_base64=image_base64,
+        ocr_provider=ocr_provider,
+    )
+    if not result.get("success"):
+        sys.stderr.write(f"Error: {result.get('error', 'Task execution failed.')}\n")
         return 1
+
+    print(result.get("output", ""))
+    return 0
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -262,6 +279,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             input_text=args.input_text,
             model=args.model,
             system_prompt_override=args.system_prompt,
+            image_path=args.image,
+            ocr_provider=args.ocr_provider,
+            ocr_api_client=OCRApiClient(),
         )
 
     parser.print_help()

@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: Task 11 (Bridge & CLI Multimodal/OCR Support)
+- Active Task: Task 12 (Frontend Image Upload/Paste & OCR Provider Toggle)
 - Total Tasks: 12
-- Completed Tasks: 10/12
+- Completed Tasks: 11/12
 
 ---
 
@@ -181,17 +181,17 @@
 ---
 
 ### Task 11: Bridge & CLI Multimodal/OCR Support (`src/api_bridge.py`, `src/cli.py`)
-- **Status**: `[ ]`
+- **Status**: `[x]`
 - **Owner**: `developer` (`backend-engineering`)
 - **Files**: `src/api_bridge.py`, `src/cli.py`, `tests/test_api_bridge.py`, `tests/test_cli.py`
 - **Acceptance Criteria**:
-  1. `ApiBridge.run_task()` accepts optional `image_base64: str = ""` and `ocr_provider: str = "ollama"`.
-  2. For `"OCR"` task, requires non-empty `image_base64`; routes to `OllamaClient.generate(..., images=[image_base64])` when `ocr_provider == "ollama"`, or `OCRApiClient.extract_markdown(...)` when `ocr_provider == "api"`.
-  3. `src/cli.py` adds `--image <path>` (reads file, strips/encodes base64) and `--ocr-provider` (`ollama` | `api`).
-  4. Strict TDD: Unit tests cover both providers, missing image validation, and CLI `--image` flag.
+  1. `ApiBridge.run_task()` accepts optional `image_base64: str = ""` and `ocr_provider: str = "ollama"`. [x]
+  2. For `"OCR"` task, requires non-empty `image_base64`; routes to `OllamaClient.generate(..., images=[image_base64])` when `ocr_provider == "ollama"`, or `OCRApiClient.extract_markdown(...)` when `ocr_provider == "api"`. [x]
+  3. `src/cli.py` adds `--image <path>` (reads file, strips/encodes base64) and `--ocr-provider` (`ollama` | `api`). [x]
+  4. Strict TDD: Unit tests cover both providers, missing image validation, and CLI `--image` flag. [x]
 - **Quality Gates**:
-  - TDD Red-Green-Refactor: `[ ]`
-  - Working-Run Verification: `[ ]`
+  - TDD Red-Green-Refactor: `[x]`
+  - Working-Run Verification: `[x]` (12 new tests + 87 existing tests = 99/99 passing)
 
 ---
 

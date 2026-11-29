@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import base64
 import sys
+from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from src.cli import main
+from src.ocr_api_client import OCRApiError
 from src.ollama_client import OllamaAPIError, OllamaConnectionError
 
 
@@ -44,6 +47,16 @@ def mock_ollama_client():
         client_instance.list_models.return_value = ["llama3.2:latest", "mistral:latest"]
         client_instance.generate.return_value = "Model response output."
         client_instance.last_error = None
+        yield client_instance
+
+
+@pytest.fixture
+def mock_ocr_api_client():
+    """Mock OCRApiClient fixture."""
+    with patch("src.cli.OCRApiClient") as mock_cls:
+        client_instance = MagicMock()
+        mock_cls.return_value = client_instance
+        client_instance.extract_markdown.return_value = "# Extracted Markdown"
         yield client_instance
 
 
@@ -483,3 +496,149 @@ class TestAddTask:
 
         captured = capsys.readouterr()
         assert "already exists" in captured.err.lower() or "already exists" in captured.out.lower()
+
+
+class TestOCRAandImageFlags:
+    """Tests for --image and --ocr-provider CLI flags."""
+
+    def test_run_ocr_with_image_ollama_provider(
+        self,
+        tmp_path: Path,
+        mock_task_manager: MagicMock,
+        mock_ollama_client: MagicMock,
+        mock_ocr_api_client: MagicMock,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """--task ocr --image <path> reads, base64-encodes, and passes images to OllamaClient."""
+        img_file = tmp_path / "sample.png"
+        raw_bytes = b"\x89PNG\r\n\x1a\nfakeimagebytes"
+        img_file.write_bytes(raw_bytes)
+        expected_b64 = base64.b64encode(raw_bytes).decode("ascii")
+
+        mock_task_manager.get_task.return_value = {
+            "name": "OCR",
+            "description": "Extract text as Markdown",
+            "system_prompt": "Extract Markdown.",
+            "is_builtin": True,
+        }
+        mock_ollama_client.list_models.return_value = ["llama3.2:latest", "qwen2.5vl:3b"]
+        mock_ollama_client.generate.return_value = "# Invoice Title"
+
+        exit_code = main(["--task", "ocr", "--image", str(img_file)])
+        assert exit_code == 0
+
+        captured = capsys.readouterr()
+        assert "# Invoice Title" in captured.out
+        mock_ollama_client.generate.assert_called_once_with(
+            model="qwen2.5vl:3b",
+            prompt="Extract all text from this image as Markdown.",
+            system_prompt="Extract Markdown.",
+            images=[expected_b64],
+        )
+        mock_ocr_api_client.extract_markdown.assert_not_called()
+
+    def test_run_ocr_missing_image_file_returns_exit_1(
+        self,
+        tmp_path: Path,
+        mock_task_manager: MagicMock,
+        mock_ollama_client: MagicMock,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """--image pointing to nonexistent file prints error to stderr and exits 1."""
+        missing_path = tmp_path / "does_not_exist.png"
+        exit_code = main(["--task", "ocr", "--image", str(missing_path)])
+        assert exit_code == 1
+
+        captured = capsys.readouterr()
+        assert "not found" in captured.err.lower() or "does not exist" in captured.err.lower() or "error" in captured.err.lower()
+        mock_ollama_client.generate.assert_not_called()
+
+    def test_run_ocr_without_image_flag_returns_exit_1(
+        self,
+        mock_task_manager: MagicMock,
+        mock_ollama_client: MagicMock,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """--task ocr without --image exits 1 with image required error."""
+        mock_task_manager.get_task.return_value = {
+            "name": "OCR",
+            "description": "Extract text as Markdown",
+            "system_prompt": "Extract Markdown.",
+            "is_builtin": True,
+        }
+
+        exit_code = main(["--task", "ocr"])
+        assert exit_code == 1
+
+        captured = capsys.readouterr()
+        assert "image" in captured.err.lower()
+        mock_ollama_client.generate.assert_not_called()
+
+    def test_run_ocr_with_api_provider_success(
+        self,
+        tmp_path: Path,
+        mock_task_manager: MagicMock,
+        mock_ollama_client: MagicMock,
+        mock_ocr_api_client: MagicMock,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """--task ocr --image <path> --ocr-provider api calls OCRApiClient.extract_markdown."""
+        img_file = tmp_path / "doc.jpg"
+        raw_bytes = b"fake-jpeg-data"
+        img_file.write_bytes(raw_bytes)
+        expected_b64 = base64.b64encode(raw_bytes).decode("ascii")
+
+        mock_task_manager.get_task.return_value = {
+            "name": "OCR",
+            "description": "Extract text as Markdown",
+            "system_prompt": "Extract Markdown.",
+            "is_builtin": True,
+        }
+        mock_ocr_api_client.extract_markdown.return_value = "## Extracted Table"
+
+        exit_code = main([
+            "--task", "ocr",
+            "--image", str(img_file),
+            "--ocr-provider", "api",
+            "--input", "Focus on tables",
+        ])
+        assert exit_code == 0
+
+        captured = capsys.readouterr()
+        assert "## Extracted Table" in captured.out
+        mock_ocr_api_client.extract_markdown.assert_called_once_with(
+            image_base64=expected_b64,
+            system_prompt="Extract Markdown.",
+            user_prompt="Focus on tables",
+        )
+        mock_ollama_client.generate.assert_not_called()
+
+    def test_run_ocr_with_api_provider_error_exits_1(
+        self,
+        tmp_path: Path,
+        mock_task_manager: MagicMock,
+        mock_ollama_client: MagicMock,
+        mock_ocr_api_client: MagicMock,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """OCRApiError during --ocr-provider api exits with code 1."""
+        img_file = tmp_path / "doc.png"
+        img_file.write_bytes(b"pngdata")
+
+        mock_task_manager.get_task.return_value = {
+            "name": "OCR",
+            "description": "Extract text as Markdown",
+            "system_prompt": "Extract Markdown.",
+            "is_builtin": True,
+        }
+        mock_ocr_api_client.extract_markdown.side_effect = OCRApiError("External OCR API is not configured.")
+
+        exit_code = main([
+            "--task", "ocr",
+            "--image", str(img_file),
+            "--ocr-provider", "api",
+        ])
+        assert exit_code == 1
+
+        captured = capsys.readouterr()
+        assert "not configured" in captured.err.lower()

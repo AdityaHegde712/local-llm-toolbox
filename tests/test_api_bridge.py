@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from src.api_bridge import ApiBridge
+from src.ocr_api_client import OCRApiClient, OCRApiError
 from src.ollama_client import OllamaClient, OllamaConnectionError, OllamaError
 from src.task_manager import TaskManager
 
@@ -34,9 +35,23 @@ def mock_ollama_client() -> MagicMock:
 
 
 @pytest.fixture
-def api_bridge(mock_ollama_client: MagicMock, task_manager: TaskManager) -> ApiBridge:
-    """Fixture providing ApiBridge with mocked Ollama and isolated TaskManager."""
-    return ApiBridge(ollama_client=mock_ollama_client, task_manager=task_manager)
+def mock_ocr_api_client() -> MagicMock:
+    """Fixture providing a mock OCRApiClient."""
+    return MagicMock(spec=OCRApiClient)
+
+
+@pytest.fixture
+def api_bridge(
+    mock_ollama_client: MagicMock,
+    task_manager: TaskManager,
+    mock_ocr_api_client: MagicMock,
+) -> ApiBridge:
+    """Fixture providing ApiBridge with mocked Ollama, OCR API, and isolated TaskManager."""
+    return ApiBridge(
+        ollama_client=mock_ollama_client,
+        task_manager=task_manager,
+        ocr_api_client=mock_ocr_api_client,
+    )
 
 
 def test_api_bridge_initialization_defaults() -> None:
@@ -297,3 +312,144 @@ def test_run_task_ollama_error_handled(
     assert result["success"] is False
     assert result["output"] == ""
     assert "Failed to connect to Ollama" in result["error"]
+
+
+def test_api_bridge_initializes_default_ocr_api_client() -> None:
+    """Verify ApiBridge initializes a default OCRApiClient if none provided."""
+    bridge = ApiBridge()
+    assert isinstance(bridge.ocr_api_client, OCRApiClient)
+
+
+def test_run_task_ocr_missing_image_rejected(
+    api_bridge: ApiBridge,
+    mock_ollama_client: MagicMock,
+    mock_ocr_api_client: MagicMock,
+) -> None:
+    """Verify OCR task rejects missing or blank image_base64."""
+    result = api_bridge.run_task(task_name="OCR", image_base64="   ")
+
+    assert result["success"] is False
+    assert result["output"] == ""
+    assert result["error"] == "An image is required for the OCR task."
+    mock_ollama_client.generate.assert_not_called()
+    mock_ocr_api_client.extract_markdown.assert_not_called()
+
+
+def test_run_task_ocr_ollama_provider_prefers_vision_model_and_strips_prefix(
+    api_bridge: ApiBridge,
+    mock_ollama_client: MagicMock,
+) -> None:
+    """Verify OCR with ollama prefers vision model, strips data URI prefix, and passes images."""
+    mock_ollama_client.list_models.return_value = ["llama3.2:latest", "qwen2.5vl:3b"]
+    mock_ollama_client.generate.return_value = "# Extracted Heading"
+
+    result = api_bridge.run_task(
+        task_name="OCR",
+        image_base64="data:image/png;base64,QUJDRA==",
+        ocr_provider="ollama",
+    )
+
+    assert result["success"] is True
+    assert result["output"] == "# Extracted Heading"
+    assert result["error"] is None
+    ocr_task = api_bridge.task_manager.get_task("OCR")
+    assert ocr_task is not None
+    mock_ollama_client.generate.assert_called_once_with(
+        model="qwen2.5vl:3b",
+        prompt="Extract all text from this image as Markdown.",
+        system_prompt=ocr_task["system_prompt"],
+        images=["QUJDRA=="],
+    )
+
+
+def test_run_task_ocr_ollama_fallback_model_when_no_models_installed(
+    api_bridge: ApiBridge,
+    mock_ollama_client: MagicMock,
+) -> None:
+    """Verify OCR with ollama falls back to qwen2.5vl:3b when list_models is empty."""
+    mock_ollama_client.list_models.return_value = []
+    mock_ollama_client.generate.return_value = "Fallback OCR text"
+
+    result = api_bridge.run_task(
+        task_name="OCR",
+        image_base64="QUJDRA==",
+        input_text="Read receipt",
+    )
+
+    assert result["success"] is True
+    assert result["output"] == "Fallback OCR text"
+    mock_ollama_client.generate.assert_called_once()
+    call_kwargs = mock_ollama_client.generate.call_args.kwargs
+    assert call_kwargs["model"] == "qwen2.5vl:3b"
+    assert call_kwargs["prompt"] == "Read receipt"
+    assert call_kwargs["images"] == ["QUJDRA=="]
+
+
+def test_run_task_ocr_api_provider_success(
+    api_bridge: ApiBridge,
+    mock_ollama_client: MagicMock,
+    mock_ocr_api_client: MagicMock,
+) -> None:
+    """Verify OCR with ocr_provider='api' routes to OCRApiClient.extract_markdown."""
+    mock_ocr_api_client.extract_markdown.return_value = "| Col1 | Col2 |\n| --- | --- |"
+
+    result = api_bridge.run_task(
+        task_name="OCR",
+        system_prompt="Extract tables only.",
+        input_text="Parse table",
+        image_base64="data:image/jpeg;base64,WFla",
+        ocr_provider="api",
+    )
+
+    assert result["success"] is True
+    assert result["output"] == "| Col1 | Col2 |\n| --- | --- |"
+    assert result["error"] is None
+    mock_ocr_api_client.extract_markdown.assert_called_once_with(
+        image_base64="WFla",
+        system_prompt="Extract tables only.",
+        user_prompt="Parse table",
+    )
+    mock_ollama_client.generate.assert_not_called()
+
+
+def test_run_task_ocr_api_provider_error_handled(
+    api_bridge: ApiBridge,
+    mock_ocr_api_client: MagicMock,
+) -> None:
+    """Verify OCRApiError is caught and returned as clean error dict."""
+    mock_ocr_api_client.extract_markdown.side_effect = OCRApiError("Missing API key")
+
+    result = api_bridge.run_task(
+        task_name="OCR",
+        image_base64="WFla",
+        ocr_provider="api",
+    )
+
+    assert result["success"] is False
+    assert result["output"] == ""
+    assert "Missing API key" in result["error"]
+
+
+def test_run_task_non_ocr_with_image_passes_images(
+    api_bridge: ApiBridge,
+    mock_ollama_client: MagicMock,
+) -> None:
+    """Verify non-OCR tasks pass images kwarg when image_base64 is provided."""
+    mock_ollama_client.generate.return_value = "Image description."
+
+    result = api_bridge.run_task(
+        task_name="Generation",
+        model="qwen2.5vl:3b",
+        system_prompt="Describe image.",
+        input_text="What is this?",
+        image_base64="data:image/png;base64,QUJD",
+    )
+
+    assert result["success"] is True
+    assert result["output"] == "Image description."
+    mock_ollama_client.generate.assert_called_once_with(
+        model="qwen2.5vl:3b",
+        prompt="What is this?",
+        system_prompt="Describe image.",
+        images=["QUJD"],
+    )

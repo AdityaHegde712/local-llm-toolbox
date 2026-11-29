@@ -5,10 +5,19 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List, Optional
 
+from src.ocr_api_client import OCRApiClient, OCRApiError
 from src.ollama_client import OllamaClient, OllamaError
 from src.task_manager import TaskManager
 
 logger = logging.getLogger(__name__)
+
+
+def _strip_data_uri_prefix(image_base64: str) -> str:
+    """Strip an optional data:image/...;base64, prefix and surrounding whitespace."""
+    cleaned = image_base64.strip()
+    if cleaned.startswith("data:image/") and ";base64," in cleaned:
+        return cleaned.split(";base64,", 1)[1].strip()
+    return cleaned
 
 
 class ApiBridge:
@@ -21,15 +30,18 @@ class ApiBridge:
         self,
         ollama_client: Optional[OllamaClient] = None,
         task_manager: Optional[TaskManager] = None,
+        ocr_api_client: Optional[OCRApiClient] = None,
     ) -> None:
-        """Initialize ApiBridge with OllamaClient and TaskManager.
+        """Initialize ApiBridge with OllamaClient, TaskManager, and OCRApiClient.
 
         Args:
             ollama_client: Optional injected OllamaClient. Defaults to a new OllamaClient().
             task_manager: Optional injected TaskManager. Defaults to a new TaskManager().
+            ocr_api_client: Optional injected OCRApiClient. Defaults to a new OCRApiClient().
         """
         self.ollama_client = ollama_client if ollama_client is not None else OllamaClient()
         self.task_manager = task_manager if task_manager is not None else TaskManager()
+        self.ocr_api_client = ocr_api_client if ocr_api_client is not None else OCRApiClient()
 
     def get_models(self) -> Dict[str, Any]:
         """Fetch available models from local Ollama daemon.
@@ -118,14 +130,18 @@ class ApiBridge:
         model: str = "",
         system_prompt: str = "",
         input_text: str = "",
+        image_base64: str = "",
+        ocr_provider: str = "ollama",
     ) -> Dict[str, Any]:
-        """Execute an LLM task with ephemeral prompt overrides and input text.
+        """Execute an LLM or OCR task with ephemeral prompt overrides and optional image input.
 
         Args:
             task_name: Name of the task to execute.
             model: Target Ollama model name (auto-detected if empty).
             system_prompt: Ephemeral system prompt override. Falls back to base task prompt if empty.
             input_text: User prompt or text input.
+            image_base64: Optional base64-encoded image (raw or data URI).
+            ocr_provider: OCR backend provider ('ollama' or 'api').
 
         Returns:
             Dictionary with 'success' (bool), 'output' (str), and 'error' (str or None).
@@ -138,8 +154,10 @@ class ApiBridge:
                 "error": f"Task '{task_name}' not found.",
             }
 
+        normalized_task = task_name.strip().lower()
+
         # Check required input for Summarize task
-        if task_name.strip().lower() == "summarize":
+        if normalized_task == "summarize":
             if not input_text or not input_text.strip():
                 return {
                     "success": False,
@@ -147,25 +165,80 @@ class ApiBridge:
                     "error": "Input text cannot be blank for Summarize task.",
                 }
 
-        # Ephemeral system prompt resolution
+        clean_b64 = _strip_data_uri_prefix(image_base64) if image_base64 else ""
         effective_system_prompt = (
             system_prompt if (system_prompt and system_prompt.strip()) else task.get("system_prompt", "")
         )
-
-        # Model selection: explicit -> first available -> "llama3.2" fallback
-        selected_model = model.strip() if model else ""
-        if not selected_model:
-            available_models = self.ollama_client.list_models()
-            selected_model = available_models[0] if available_models else "llama3.2"
-
         prompt_payload = input_text if input_text is not None else ""
 
-        try:
-            output = self.ollama_client.generate(
-                model=selected_model,
-                prompt=prompt_payload,
-                system_prompt=effective_system_prompt,
+        if normalized_task == "ocr":
+            if not clean_b64:
+                return {
+                    "success": False,
+                    "output": "",
+                    "error": "An image is required for the OCR task.",
+                }
+
+            if (ocr_provider or "ollama").strip().lower() == "api":
+                try:
+                    output = self.ocr_api_client.extract_markdown(
+                        image_base64=clean_b64,
+                        system_prompt=effective_system_prompt,
+                        user_prompt=prompt_payload,
+                    )
+                    return {
+                        "success": True,
+                        "output": output,
+                        "error": None,
+                    }
+                except OCRApiError as exc:
+                    logger.warning("External OCR API failed for task '%s': %s", task_name, exc)
+                    return {
+                        "success": False,
+                        "output": "",
+                        "error": str(exc),
+                    }
+                except Exception as exc:
+                    logger.exception("Unexpected error executing OCR API task '%s': %s", task_name, exc)
+                    return {
+                        "success": False,
+                        "output": "",
+                        "error": f"Execution error: {exc}",
+                    }
+
+            selected_model = model.strip() if model else ""
+            if not selected_model:
+                available_models = self.ollama_client.list_models()
+                vision_models = [
+                    m for m in available_models if "vl" in m.lower() or "vision" in m.lower()
+                ]
+                if vision_models:
+                    selected_model = vision_models[0]
+                elif available_models:
+                    selected_model = available_models[0]
+                else:
+                    selected_model = "qwen2.5vl:3b"
+
+            prompt_payload = (
+                prompt_payload if prompt_payload.strip() else "Extract all text from this image as Markdown."
             )
+        else:
+            # Model selection: explicit -> first available -> "llama3.2" fallback
+            selected_model = model.strip() if model else ""
+            if not selected_model:
+                available_models = self.ollama_client.list_models()
+                selected_model = available_models[0] if available_models else "llama3.2"
+
+        try:
+            generate_kwargs: Dict[str, Any] = {
+                "model": selected_model,
+                "prompt": prompt_payload,
+                "system_prompt": effective_system_prompt,
+            }
+            if clean_b64:
+                generate_kwargs["images"] = [clean_b64]
+
+            output = self.ollama_client.generate(**generate_kwargs)
             return {
                 "success": True,
                 "output": output,

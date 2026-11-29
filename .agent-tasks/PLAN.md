@@ -77,3 +77,11 @@ A lightweight, local Windows desktop application interfacing with a local GPU-ac
 ### Phase 5: Production Readiness & Codebase Curation [x]
 - [x] Task 7: Production-readiness audit (`PRODUCTION_READINESS_REVIEW.md`) and comprehensive documentation (`CODEBASE.md`).
 - **Exit Criteria Met**: Production-readiness review and authoritative codebase architecture documentation generated.
+
+---
+
+## vNext Proposed Additions
+- **Non-Guardrailed Local Model**: Evaluate and pull an uncensored/abliterated local Ollama model (e.g., `dolphin-llama3` or `huihui_ai/qwen2.5-abliterated`) so summarization of crude language does not trigger refusals.
+- **Vision & OCR Task (Markdown Output)**:
+  - Investigate why `qwen2.5vl` models fail on current text-only `/api/generate` calls and add multimodal `images` (base64) support in `src/ollama_client.py` and `src/api_bridge.py` (or integrate an OCR API).
+  - Add an **OCR** built-in task outputting clean Markdown, plus image upload/paste support in `src/web/index.html` and `--image` flag in `src/cli.py`.

@@ -52,3 +52,12 @@
 - **Context**: When executed directly via `python src/app.py` or double-clicking `run.bat`, Python sets `sys.path[0]` to `src/`, causing absolute package imports (`from src...`) to fail with `ModuleNotFoundError`.
 - **Decision**: Prepend `PROJECT_ROOT` to `sys.path` in `src/app.py` before package imports, configure `run.bat` to launch via `python -m src.app %*`, and trap `%ERRORLEVEL%` with a console pause on failure.
 - **Rationale**: Dual-defense mechanism ensuring both direct script execution and batch file invocation succeed, while preserving crash diagnostics for users.
+
+## D-008: Multimodal Timeout & Pluggable OCR Architecture
+- **Status**: Locked
+- **Context**: `qwen2.5vl` models timed out at 30s during cold-load, and user requested a Markdown OCR task supporting both local Ollama vision and optional external API.
+- **Decision**:
+  - Increase `OllamaClient` default timeout to `180.0` seconds.
+  - Extend `OllamaClient.generate()` with optional `images: list[str] | None` (base64) for `/api/generate`.
+  - Add `src/ocr_api_client.py` (stdlib `urllib.request`) for OpenAI-compatible vision endpoints configured via `.env.example` (`OCR_API_BASE_URL`, `OCR_API_KEY`, `OCR_API_MODEL`).
+  - Add built-in `OCR` task in `TaskManager` enforcing Markdown output.

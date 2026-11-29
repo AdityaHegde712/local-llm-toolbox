@@ -36,7 +36,7 @@ class TestOllamaClientInitialization:
     def test_default_base_url(self) -> None:
         client = OllamaClient()
         assert client.base_url == "http://127.0.0.1:11434"
-        assert client.timeout == 30.0
+        assert client.timeout == 180.0
         assert client.last_error is None
 
     def test_custom_base_url_and_timeout(self) -> None:
@@ -187,6 +187,45 @@ class TestGenerate:
         sent_body = json.loads(req.data.decode("utf-8"))
         assert sent_body["system"] == ""
         assert sent_body["stream"] is False
+        assert "images" not in sent_body
+
+    @patch("urllib.request.urlopen")
+    def test_generate_with_images_includes_images_in_payload(
+        self, mock_urlopen: MagicMock
+    ) -> None:
+        mock_data = {"response": "# Extracted Text"}
+        mock_urlopen.return_value = _mock_http_response(200, mock_data)
+
+        client = OllamaClient()
+        result = client.generate(
+            model="qwen2.5vl:latest",
+            prompt="Extract markdown",
+            images=["base64data"],
+        )
+
+        assert result == "# Extracted Text"
+        req = mock_urlopen.call_args[0][0]
+        sent_body = json.loads(req.data.decode("utf-8"))
+        assert sent_body["images"] == ["base64data"]
+
+    @patch("urllib.request.urlopen")
+    def test_generate_with_empty_images_omits_images_key(
+        self, mock_urlopen: MagicMock
+    ) -> None:
+        mock_data = {"response": "Text output"}
+        mock_urlopen.return_value = _mock_http_response(200, mock_data)
+
+        client = OllamaClient()
+        result = client.generate(
+            model="llama3.2:latest",
+            prompt="Hello",
+            images=[],
+        )
+
+        assert result == "Text output"
+        req = mock_urlopen.call_args[0][0]
+        sent_body = json.loads(req.data.decode("utf-8"))
+        assert "images" not in sent_body
 
     def test_generate_empty_model_raises_value_error(self) -> None:
         client = OllamaClient()

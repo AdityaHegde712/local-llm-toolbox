@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: Completed (All tasks delivered)
-- Total Tasks: 7
-- Completed Tasks: 7/7
+- Active Task: Task 10 (Built-in `OCR` Task & External OCR API Client)
+- Total Tasks: 12
+- Completed Tasks: 9/12
 
 ---
 
@@ -147,3 +147,62 @@
 - **Quality Gates**:
   - TDD Red-Green-Refactor: `[x]`
   - Working-Run Verification: `[x]` (74/74 passing)
+
+---
+
+### Task 9: Timeout Fix & Multimodal Ollama Support (`src/ollama_client.py`)
+- **Status**: `[x]`
+- **Owner**: `developer` (`backend-engineering`)
+- **Files**: `src/ollama_client.py`, `tests/test_ollama_client.py`
+- **Acceptance Criteria**:
+  1. Default `timeout` in `OllamaClient.__init__` increased from `30.0` to `180.0` seconds (fixes `qwen2.5vl` cold-load timeouts). [x]
+  2. `OllamaClient.generate()` accepts optional `images: list[str] | None = None`. [x]
+  3. When `images` is provided and non-empty, payload includes `"images": images`. When omitted/None, `"images"` key is omitted to preserve backward compatibility. [x]
+  4. Strict TDD: Unit tests verify `timeout=180.0` default and `images` payload inclusion/omission. [x]
+- **Quality Gates**:
+  - TDD Red-Green-Refactor: `[x]`
+  - Working-Run Verification: `[x]` (18/18 unit tests passing, 77/77 overall suite passing)
+
+---
+
+### Task 10: Built-in `OCR` Task & External OCR API Client (`src/task_manager.py`, `src/ocr_api_client.py`, `.env.example`)
+- **Status**: `[ ]`
+- **Owner**: `developer` (`backend-engineering`)
+- **Files**: `src/task_manager.py`, `src/ocr_api_client.py`, `.env.example`, `tests/test_task_manager.py`, `tests/test_ocr_api_client.py`
+- **Acceptance Criteria**:
+  1. `TaskManager` adds built-in `"OCR"` task (`is_builtin=True`) instructing clean Markdown-formatted text/table extraction.
+  2. `src/ocr_api_client.py` implements `OCRApiClient` using stdlib `urllib.request` for OpenAI-compatible `/v1/chat/completions` vision requests (`OCR_API_BASE_URL`, `OCR_API_KEY`, `OCR_API_MODEL`).
+  3. `.env.example` created with placeholder variables (`OCR_API_BASE_URL`, `OCR_API_KEY`, `OCR_API_MODEL`). Never touch `.env`.
+  4. Strict TDD: Unit tests cover built-in OCR task and `OCRApiClient` success/missing-config/error paths.
+- **Quality Gates**:
+  - TDD Red-Green-Refactor: `[ ]`
+  - Working-Run Verification: `[ ]`
+
+---
+
+### Task 11: Bridge & CLI Multimodal/OCR Support (`src/api_bridge.py`, `src/cli.py`)
+- **Status**: `[ ]`
+- **Owner**: `developer` (`backend-engineering`)
+- **Files**: `src/api_bridge.py`, `src/cli.py`, `tests/test_api_bridge.py`, `tests/test_cli.py`
+- **Acceptance Criteria**:
+  1. `ApiBridge.run_task()` accepts optional `image_base64: str = ""` and `ocr_provider: str = "ollama"`.
+  2. For `"OCR"` task, requires non-empty `image_base64`; routes to `OllamaClient.generate(..., images=[image_base64])` when `ocr_provider == "ollama"`, or `OCRApiClient.extract_markdown(...)` when `ocr_provider == "api"`.
+  3. `src/cli.py` adds `--image <path>` (reads file, strips/encodes base64) and `--ocr-provider` (`ollama` | `api`).
+  4. Strict TDD: Unit tests cover both providers, missing image validation, and CLI `--image` flag.
+- **Quality Gates**:
+  - TDD Red-Green-Refactor: `[ ]`
+  - Working-Run Verification: `[ ]`
+
+---
+
+### Task 12: Frontend Image Upload/Paste & OCR Provider Toggle (`src/web/index.html`)
+- **Status**: `[ ]`
+- **Owner**: `developer` (`frontend-engineering`)
+- **Files**: `src/web/index.html`
+- **Acceptance Criteria**:
+  1. When `"OCR"` task is selected, display Image Input section supporting file picker, drag-and-drop, and `Ctrl+V` clipboard paste, with thumbnail preview and Clear button.
+  2. Display OCR Provider dropdown (`Local Ollama (Vision)` vs `External API`).
+  3. Pass base64 image string (without `data:image/...;base64,` prefix) and selected `ocr_provider` to `api.run_task(...)`.
+  4. Dark theme (`#121212`) preserved with zero horizontal overflow.
+- **Quality Gates**:
+  - Working-Run Verification: `[ ]`

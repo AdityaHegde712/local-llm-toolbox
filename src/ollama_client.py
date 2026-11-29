@@ -43,13 +43,13 @@ class OllamaClient:
     def __init__(
         self,
         base_url: str = "http://127.0.0.1:11434",
-        timeout: float = 30.0,
+        timeout: float = 180.0,
     ) -> None:
         """Initializes the Ollama client.
 
         Args:
             base_url: The base URL of the Ollama daemon. Must include http:// or https://.
-            timeout: Network request timeout in seconds. Defaults to 30.0.
+            timeout: Network request timeout in seconds. Defaults to 180.0.
 
         Raises:
             ValueError: If base_url does not start with http:// or https://.
@@ -126,6 +126,7 @@ class OllamaClient:
         model: str,
         prompt: str,
         system_prompt: str = "",
+        images: list[str] | None = None,
     ) -> str:
         """Sends a completion request to Ollama and returns the generated text.
 
@@ -135,6 +136,7 @@ class OllamaClient:
             model: The name of the model to execute (e.g. 'llama3.2').
             prompt: User prompt / text input for the model.
             system_prompt: Optional system instruction prompt to guide model behavior.
+            images: Optional list of base64-encoded images for multimodal models.
 
         Returns:
             The generated response string.
@@ -148,12 +150,14 @@ class OllamaClient:
             raise ValueError("Model name cannot be empty")
 
         url = f"{self.base_url}/api/generate"
-        payload = {
+        payload: dict[str, Any] = {
             "model": model,
             "prompt": prompt,
             "system": system_prompt,
             "stream": False,
         }
+        if images:
+            payload["images"] = images
         encoded_data = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(
             url,

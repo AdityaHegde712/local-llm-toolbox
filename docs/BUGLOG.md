@@ -67,3 +67,39 @@ Always anchor `sys.path` to the canonical project root in standalone script entr
 +    pause
  )
 ```
+
+---
+
+## Bug B-002: Terminal Window Remains Open on Start Menu Launch
+
+- **Date**: 2026-11-29
+- **Severity**: Medium (Desktop UX Defect)
+- **Component**: App Launcher (`run.bat`)
+
+### Observed Behavior
+Launching from Start Menu keeps the spawning cmd.exe terminal window open alongside the GUI app window.
+
+### Design Vulnerability
+run.bat invoked `pythonw -m src.app` synchronously, blocking cmd.exe until the GUI process exits.
+
+### Structural Resolution
+Switched pythonw invocation in run.bat to `start "" pythonw -m src.app %*` followed by `exit /b 0` so the terminal detaches and closes immediately while the GUI stays open.
+
+### Design Heuristic
+Always launch GUI apps with `start "" pythonw` in Windows batch wrappers so the spawning console exits immediately.
+
+### Code Diff
+```diff
+--- a/run.bat
++++ b/run.bat
+@@ -4,7 +4,8 @@ cd /d "%~dp0"
+ 
+ where.exe pythonw >nul 2>nul
+ if %ERRORLEVEL% EQU 0 (
+-    pythonw -m src.app %*
++    start "" pythonw -m src.app %*
++    exit /b 0
+ ) else (
+     python -m src.app %*
+ )
+```

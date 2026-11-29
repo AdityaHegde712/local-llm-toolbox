@@ -4,7 +4,8 @@ cd /d "%~dp0"
 
 where.exe pythonw >nul 2>nul
 if %ERRORLEVEL% EQU 0 (
-    pythonw -m src.app %*
+    start "" pythonw -m src.app %*
+    exit /b 0
 ) else (
     python -m src.app %*
 )

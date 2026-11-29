@@ -82,6 +82,24 @@ def test_run_bat_structure():
     assert "pause" in content.lower(), "run.bat should pause on failure to display error"
 
 
+def test_run_bat_detaches_pythonw_regression():
+    """Verify run.bat launches pythonw detached and exits immediately.
+
+    Regression test for defect B-002: launching from Start Menu kept the spawning
+    cmd.exe window open because pythonw -m src.app was invoked synchronously.
+    """
+    project_root = Path(__file__).resolve().parent.parent
+    run_bat = project_root / "run.bat"
+    content = run_bat.read_text(encoding="utf-8")
+
+    assert 'start "" pythonw -m src.app %*' in content, (
+        "run.bat must launch pythonw detached using 'start \"\" pythonw -m src.app %*'"
+    )
+    assert "exit /b 0" in content.lower(), (
+        "run.bat must exit immediately with 'exit /b 0' after detaching pythonw"
+    )
+
+
 def test_direct_script_execution_regression():
     """Verify executing src/app.py directly does not fail with ModuleNotFoundError.
 

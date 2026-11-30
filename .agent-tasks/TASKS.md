@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: Task 15
-- Total Tasks: 14
-- Completed Tasks: 14/14
+- Active Task: None (All Tasks Complete)
+- Total Tasks: 15
+- Completed Tasks: 15/15
 
 ---
 
@@ -237,3 +237,18 @@
 - **Quality Gates**:
   - TDD Red-Green-Refactor: `[x]`
   - Working-Run Verification: `[x]` (9/9 new tests passing, 121/121 overall suite passing)
+
+---
+
+### Task 15: Frontend "Scripts" Tab UI (`src/web/index.html`, `tests/test_api_bridge.py`)
+- **Status**: `[x]`
+- **Owner**: `developer` (`frontend-engineering`)
+- **Files**: `src/web/index.html`, `tests/test_api_bridge.py`
+- **Acceptance Criteria**:
+  1. Added 3rd top navigation tab button (`data-tab="scripts-tab"`) and `#scripts-tab` panel in `src/web/index.html` preserving dark theme (`#121212`), `#e0e0e0` text, `#2d2d2d` borders, `type="button"` on all buttons, and zero horizontal overflow. [x]
+  2. Added Tool Selector (`#scriptToolSelect`, `#scriptToolDesc`), File Selector / Dropzone (`#scriptDropzone`, `#scriptFileInput`, `#scriptFileInfo`, `#clearScriptFileBtn`) with dynamic `accept` attribute and `FileReader.readAsDataURL`, Run Script button (`#runScriptBtn`) with `#scriptStatusIndicator` & `#scriptErrorBanner`, and `#scriptOutputArea` with `#copyScriptOutputBtn`. [x]
+  3. Updated `initMockApi()` with `get_script_tools()` and `run_script_tool(...)`, and called `loadScriptTools()` during `DOMContentLoaded`. [x]
+  4. Added `test_frontend_html_contains_scripts_tab_and_bridge_calls` in `tests/test_api_bridge.py`. [x]
+- **Quality Gates**:
+  - TDD Red-Green-Refactor: `[x]`
+  - Working-Run Verification: `[x]` (1/1 new test passing, 122/122 overall suite passing)

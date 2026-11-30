@@ -527,6 +527,7 @@
     <nav class="nav-tabs">
       <button type="button" class="tab-btn active" data-tab="tab-run">Run Task</button>
       <button type="button" class="tab-btn" data-tab="tab-extend">Extend Tasks</button>
+      <button type="button" class="tab-btn" data-tab="scripts-tab">Scripts</button>
     </nav>
   </header>
 
@@ -687,6 +688,56 @@
         </div>
       </div>
     </div>
+
+    <!-- TAB 3: SCRIPTS -->
+    <div id="scripts-tab" class="tab-content">
+      <div class="card">
+        <div class="card-title">Local Document Scripts</div>
+        <div class="card-subtitle">Run local file conversion and extraction tools directly without an LLM.</div>
+
+        <div class="form-group">
+          <label for="scriptToolSelect">Script Tool</label>
+          <select id="scriptToolSelect"></select>
+          <span id="scriptToolDesc" class="hint-text"></span>
+        </div>
+
+        <div class="form-group">
+          <label for="scriptFileInput">Input File</label>
+          <input type="file" id="scriptFileInput" accept=".docx" hidden>
+          <div id="scriptDropzone" class="dropzone" tabindex="0" role="button" aria-label="Select or drop a file">
+            <div>Click to browse or drag &amp; drop a file here.</div>
+          </div>
+          <div id="scriptFileMetaWrap" class="image-preview-wrap" style="display: none;">
+            <div class="image-meta-row">
+              <span id="scriptFileInfo" class="image-meta"></span>
+              <button type="button" id="clearScriptFileBtn" class="btn btn-danger">Clear</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 10px;">
+          <button type="button" id="runScriptBtn" class="btn btn-primary" style="min-width: 130px;">
+            ▶ Run Script
+          </button>
+          <div id="scriptStatusIndicator" class="status-indicator" style="display: none;">
+            <span class="spinner"></span>
+            <span>Running script...</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="scriptErrorBanner" class="banner banner-error" style="display: none;"></div>
+
+      <div class="card">
+        <div class="output-header">
+          <label for="scriptOutputArea" style="margin-bottom: 0;">Markdown Output</label>
+          <button type="button" id="copyScriptOutputBtn" class="btn btn-secondary btn-sm">
+            📋 Copy
+          </button>
+        </div>
+        <textarea id="scriptOutputArea" rows="12" readonly placeholder="Converted Markdown output will appear here..."></textarea>
+      </div>
+    </div>
   </main>
 
   <script>
@@ -695,6 +746,9 @@
     let currentModels = [];
     let activeTask = null;
     let currentImageBase64 = '';
+    let currentScriptTools = [];
+    let currentScriptFileBase64 = '';
+    let currentScriptFilename = '';
 
     // Fallback Mock API for standalone browser testing/preview
     function initMockApi() {
@@ -758,6 +812,25 @@
             return {
               success: true,
               output: `[Output via ${model || "llama3.2"}]\nTask: ${taskName}\n\nSample response generated for:\n${inputText || "(No input provided)"}`,
+              error: null
+            };
+          },
+          get_script_tools: async () => ([
+            {
+              id: "docx_to_md",
+              name: "DOCX to Markdown (Pandoc)",
+              description: "Convert a .docx Word document to clean GitHub-Flavored Markdown (ignores images).",
+              accept: ".docx"
+            }
+          ]),
+          run_script_tool: async (toolId, fileBase64, filename) => {
+            await new Promise(r => setTimeout(r, 400));
+            if (!fileBase64 || !fileBase64.trim()) {
+              return { success: false, output: "", error: "Please select a file before running the script." };
+            }
+            return {
+              success: true,
+              output: `# Mock Markdown Output\n\n- **Tool**: ${toolId}\n- **File**: ${filename || "input.docx"}\n- **Payload length**: ${fileBase64.length} chars`,
               error: null
             };
           }
@@ -834,6 +907,18 @@
     const saveTaskBtn = document.getElementById('saveTaskBtn');
     const extendAlert = document.getElementById('extendAlert');
     const tasksListContainer = document.getElementById('tasksListContainer');
+    const scriptToolSelect = document.getElementById('scriptToolSelect');
+    const scriptToolDesc = document.getElementById('scriptToolDesc');
+    const scriptDropzone = document.getElementById('scriptDropzone');
+    const scriptFileInput = document.getElementById('scriptFileInput');
+    const scriptFileMetaWrap = document.getElementById('scriptFileMetaWrap');
+    const scriptFileInfo = document.getElementById('scriptFileInfo');
+    const clearScriptFileBtn = document.getElementById('clearScriptFileBtn');
+    const runScriptBtn = document.getElementById('runScriptBtn');
+    const scriptStatusIndicator = document.getElementById('scriptStatusIndicator');
+    const scriptErrorBanner = document.getElementById('scriptErrorBanner');
+    const scriptOutputArea = document.getElementById('scriptOutputArea');
+    const copyScriptOutputBtn = document.getElementById('copyScriptOutputBtn');
 
     // Tab Switching
     tabButtons.forEach(btn => {
@@ -864,25 +949,28 @@
     });
 
     // Copy to Clipboard
-    copyOutputBtn.addEventListener('click', async () => {
-      const text = outputArea.value;
+    async function copyTextareaToClipboard(textareaEl, buttonEl) {
+      const text = textareaEl.value;
       if (!text) return;
+      const originalText = buttonEl.innerHTML;
       try {
         await navigator.clipboard.writeText(text);
-        const originalText = copyOutputBtn.innerHTML;
-        copyOutputBtn.innerHTML = '✓ Copied!';
+        buttonEl.innerHTML = '✓ Copied!';
         setTimeout(() => {
-          copyOutputBtn.innerHTML = originalText;
+          buttonEl.innerHTML = originalText;
         }, 1800);
       } catch (err) {
-        outputArea.select();
+        textareaEl.select();
         document.execCommand('copy');
-        copyOutputBtn.innerHTML = '✓ Copied!';
+        buttonEl.innerHTML = '✓ Copied!';
         setTimeout(() => {
-          copyOutputBtn.innerHTML = '📋 Copy';
+          buttonEl.innerHTML = '📋 Copy';
         }, 1800);
       }
-    });
+    }
+
+    copyOutputBtn.addEventListener('click', () => copyTextareaToClipboard(outputArea, copyOutputBtn));
+    copyScriptOutputBtn.addEventListener('click', () => copyTextareaToClipboard(scriptOutputArea, copyScriptOutputBtn));
 
     // Load Models
     async function loadModels() {
@@ -1280,10 +1368,128 @@
       }
     });
 
+    // Scripts Tab Logic
+    function onScriptToolChange() {
+      const selectedId = scriptToolSelect.value;
+      const tool = currentScriptTools.find(t => t.id === selectedId) || currentScriptTools[0];
+      if (tool) {
+        scriptToolDesc.textContent = tool.description || '';
+        scriptFileInput.setAttribute('accept', tool.accept || '.docx');
+      } else {
+        scriptToolDesc.textContent = '';
+      }
+    }
+
+    async function loadScriptTools() {
+      const api = await getApi();
+      try {
+        currentScriptTools = (await api.get_script_tools()) || [];
+        scriptToolSelect.innerHTML = '';
+        currentScriptTools.forEach(tool => {
+          const opt = document.createElement('option');
+          opt.value = tool.id;
+          opt.textContent = tool.name || tool.id;
+          scriptToolSelect.appendChild(opt);
+        });
+        onScriptToolChange();
+      } catch (err) {
+        scriptErrorBanner.textContent = `Failed to load script tools: ${err}`;
+        scriptErrorBanner.style.display = 'flex';
+      }
+    }
+
+    function clearScriptFile() {
+      currentScriptFileBase64 = '';
+      currentScriptFilename = '';
+      scriptFileInput.value = '';
+      scriptFileInfo.textContent = '';
+      scriptFileMetaWrap.style.display = 'none';
+      scriptDropzone.style.display = 'block';
+    }
+
+    function handleScriptFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+        currentScriptFileBase64 = dataUrl;
+        currentScriptFilename = file.name || 'input.docx';
+        const kb = Math.max(1, Math.round((file.size || 0) / 1024));
+        scriptFileInfo.textContent = `${currentScriptFilename} (${kb} KB)`;
+        scriptFileMetaWrap.style.display = 'flex';
+        scriptDropzone.style.display = 'none';
+        scriptErrorBanner.style.display = 'none';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    scriptToolSelect.addEventListener('change', onScriptToolChange);
+    scriptDropzone.addEventListener('click', () => scriptFileInput.click());
+    scriptDropzone.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        scriptFileInput.click();
+      }
+    });
+    scriptFileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files.length > 0) {
+        handleScriptFile(e.target.files[0]);
+      }
+    });
+    scriptDropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      scriptDropzone.classList.add('dragover');
+    });
+    scriptDropzone.addEventListener('dragleave', () => {
+      scriptDropzone.classList.remove('dragover');
+    });
+    scriptDropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      scriptDropzone.classList.remove('dragover');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        handleScriptFile(e.dataTransfer.files[0]);
+      }
+    });
+    clearScriptFileBtn.addEventListener('click', clearScriptFile);
+
+    runScriptBtn.addEventListener('click', async () => {
+      const api = await getApi();
+      const toolId = scriptToolSelect.value;
+
+      scriptErrorBanner.style.display = 'none';
+      scriptOutputArea.value = '';
+
+      if (!currentScriptFileBase64) {
+        scriptErrorBanner.textContent = 'Please select a file before running the script.';
+        scriptErrorBanner.style.display = 'flex';
+        return;
+      }
+
+      runScriptBtn.disabled = true;
+      scriptStatusIndicator.style.display = 'flex';
+
+      try {
+        const res = await api.run_script_tool(toolId, currentScriptFileBase64, currentScriptFilename);
+        if (res.success) {
+          scriptOutputArea.value = res.output || '';
+        } else {
+          scriptErrorBanner.textContent = res.error || 'Script execution failed.';
+          scriptErrorBanner.style.display = 'flex';
+        }
+      } catch (err) {
+        scriptErrorBanner.textContent = `Bridge error: ${err}`;
+        scriptErrorBanner.style.display = 'flex';
+      } finally {
+        runScriptBtn.disabled = false;
+        scriptStatusIndicator.style.display = 'none';
+      }
+    });
+
     // Initial Load
     document.addEventListener('DOMContentLoaded', async () => {
       await loadModels();
       await loadTasks();
+      await loadScriptTools();
     });
   </script>
 </body>

@@ -540,3 +540,25 @@ def test_run_script_tool_unexpected_error(api_bridge: ApiBridge) -> None:
     }
 
 
+def test_frontend_html_contains_scripts_tab_and_bridge_calls() -> None:
+    """Verify src/web/index.html exposes the Scripts tab UI and script bridge calls."""
+    html_path = Path(__file__).resolve().parent.parent / "src" / "web" / "index.html"
+    content = html_path.read_text(encoding="utf-8")
+
+    assert 'data-tab="scripts-tab"' in content
+    assert 'id="scripts-tab"' in content
+    assert 'id="scriptToolSelect"' in content
+    assert 'id="scriptToolDesc"' in content
+    assert 'id="scriptDropzone"' in content
+    assert 'id="scriptFileInput"' in content
+    assert 'id="scriptFileInfo"' in content
+    assert 'id="runScriptBtn"' in content
+    assert 'id="scriptStatusIndicator"' in content
+    assert 'id="scriptErrorBanner"' in content
+    assert 'id="scriptOutputArea"' in content
+    assert 'id="copyScriptOutputBtn"' in content
+    assert "get_script_tools" in content
+    assert "run_script_tool" in content
+
+
+

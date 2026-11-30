@@ -5,8 +5,10 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List, Optional
 
+from src import script_runner
 from src.ocr_api_client import OCRApiClient, OCRApiError
 from src.ollama_client import OllamaClient, OllamaError
+from src.script_runner import ScriptToolError
 from src.task_manager import TaskManager
 
 logger = logging.getLogger(__name__)
@@ -257,4 +259,54 @@ class ApiBridge:
                 "success": False,
                 "output": "",
                 "error": f"Execution error: {exc}",
+            }
+
+    def get_script_tools(self) -> List[Dict[str, str]]:
+        """Retrieve metadata for all registered local script tools.
+
+        Returns:
+            List of script tool dictionaries with id, name, description, and accept.
+        """
+        return script_runner.list_tools()
+
+    def run_script_tool(
+        self,
+        tool_id: str,
+        file_base64: str = "",
+        filename: str = "",
+    ) -> Dict[str, Any]:
+        """Execute a registered local script tool with a base64-encoded file payload.
+
+        Args:
+            tool_id: Identifier of the registered script tool.
+            file_base64: Base64-encoded file payload (raw or data URI).
+            filename: Original filename for extension/stem context.
+
+        Returns:
+            Dictionary with 'success' (bool), 'output' (str), and 'error' (str or None).
+        """
+        try:
+            output = script_runner.run_tool(
+                tool_id=tool_id,
+                file_base64=file_base64,
+                filename=filename,
+            )
+            return {
+                "success": True,
+                "output": output,
+                "error": None,
+            }
+        except ScriptToolError as exc:
+            logger.warning("Script tool '%s' failed: %s", tool_id, exc)
+            return {
+                "success": False,
+                "output": "",
+                "error": str(exc),
+            }
+        except Exception as exc:
+            logger.exception("Unexpected error executing script tool '%s': %s", tool_id, exc)
+            return {
+                "success": False,
+                "output": "",
+                "error": str(exc),
             }

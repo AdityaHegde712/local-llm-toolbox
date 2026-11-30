@@ -13,6 +13,7 @@ import pytest
 from src.cli import main
 from src.ocr_api_client import OCRApiError
 from src.ollama_client import OllamaAPIError, OllamaConnectionError
+from src.script_runner import ScriptToolError
 
 
 @pytest.fixture
@@ -642,3 +643,80 @@ class TestOCRAandImageFlags:
 
         captured = capsys.readouterr()
         assert "not configured" in captured.err.lower()
+
+
+class TestScriptCLI:
+    """Tests for --list-scripts and --script CLI commands."""
+
+    def test_list_scripts_prints_tools_and_exits_0(
+        self,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """--list-scripts prints registered script tools and exits 0."""
+        exit_code = main(["--list-scripts"])
+        assert exit_code == 0
+
+        captured = capsys.readouterr()
+        assert "docx_to_md" in captured.out
+        assert "DOCX to Markdown" in captured.out
+
+    def test_run_script_docx_to_md_success(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """--script docx_to_md --file <path> prints Markdown output and exits 0."""
+        docx_file = tmp_path / "sample.docx"
+        docx_file.write_bytes(b"PK\x03\x04fake-docx")
+
+        with patch("src.cli.script_runner.run_tool", return_value="# Document Title\n\nBody.") as mock_run:
+            exit_code = main(["--script", "docx_to_md", "--file", str(docx_file)])
+
+        assert exit_code == 0
+        captured = capsys.readouterr()
+        assert "# Document Title" in captured.out
+        mock_run.assert_called_once_with(tool_id="docx_to_md", file_path=str(docx_file))
+
+    def test_run_script_missing_file_flag_exits_1(
+        self,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """--script without --file prints error to stderr and exits 1."""
+        exit_code = main(["--script", "docx_to_md"])
+        assert exit_code == 1
+
+        captured = capsys.readouterr()
+        assert "--file" in captured.err
+
+    def test_run_script_nonexistent_file_exits_1(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """--script with non-existent --file prints error to stderr and exits 1."""
+        missing_path = tmp_path / "does_not_exist.docx"
+        exit_code = main(["--script", "docx_to_md", "--file", str(missing_path)])
+        assert exit_code == 1
+
+        captured = capsys.readouterr()
+        assert "not found" in captured.err.lower()
+
+    def test_run_script_tool_error_exits_1(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """ScriptToolError during --script execution prints error to stderr and exits 1."""
+        docx_file = tmp_path / "sample.docx"
+        docx_file.write_bytes(b"PK\x03\x04fake-docx")
+
+        with patch(
+            "src.cli.script_runner.run_tool",
+            side_effect=ScriptToolError("Pandoc conversion failed: bad file"),
+        ):
+            exit_code = main(["--script", "docx_to_md", "--file", str(docx_file)])
+
+        assert exit_code == 1
+        captured = capsys.readouterr()
+        assert "Pandoc conversion failed: bad file" in captured.err
+

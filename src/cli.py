@@ -13,9 +13,11 @@ import sys
 from pathlib import Path
 from typing import List, Optional, Sequence
 
+from src import script_runner
 from src.api_bridge import ApiBridge
 from src.ocr_api_client import OCRApiClient
 from src.ollama_client import OllamaClient, OllamaError
+from src.script_runner import ScriptToolError
 from src.task_manager import TaskManager
 
 
@@ -95,6 +97,23 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["ollama", "api"],
         default="ollama",
         help="OCR backend provider when running the OCR task (default: ollama).",
+    )
+    parser.add_argument(
+        "--list-scripts",
+        action="store_true",
+        help="List all registered local script tools.",
+    )
+    parser.add_argument(
+        "--script",
+        type=str,
+        default=None,
+        help="ID of the local script tool to execute (e.g. 'docx_to_md').",
+    )
+    parser.add_argument(
+        "--file",
+        type=str,
+        default=None,
+        help="Path to input file for --script execution.",
     )
     return parser
 
@@ -236,6 +255,51 @@ def handle_run_task(
     return 0
 
 
+def handle_list_scripts() -> int:
+    """Print formatted list of all registered local script tools.
+
+    Returns:
+        Exit code 0.
+    """
+    tools = script_runner.list_tools()
+    print("Available script tools:")
+    for tool in tools:
+        tool_id = tool.get("id", "unknown")
+        name = tool.get("name", "Unknown")
+        desc = tool.get("description", "")
+        print(f"  - {tool_id} ({name}): {desc}")
+    return 0
+
+
+def handle_run_script(tool_id: str, file_path: Optional[str]) -> int:
+    """Execute a local script tool against a file path.
+
+    Args:
+        tool_id: Registered script tool ID.
+        file_path: Path to input file.
+
+    Returns:
+        0 on success, 1 on validation or execution error.
+    """
+    if not file_path or not file_path.strip():
+        sys.stderr.write("Error: --file is required when running --script.\n")
+        return 1
+
+    target_file = Path(file_path)
+    if not target_file.is_file():
+        sys.stderr.write(f"Error: File not found: {file_path}\n")
+        return 1
+
+    try:
+        output = script_runner.run_tool(tool_id=tool_id, file_path=file_path)
+    except ScriptToolError as exc:
+        sys.stderr.write(f"Error: {exc}\n")
+        return 1
+
+    print(output)
+    return 0
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     """Entry point for General LLM command-line runner.
 
@@ -262,6 +326,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     if args.list_models:
         return handle_list_models(ollama_client)
+
+    if args.list_scripts:
+        return handle_list_scripts()
+
+    if args.script:
+        return handle_run_script(tool_id=args.script, file_path=args.file)
 
     if args.add_task:
         return handle_add_task(

@@ -11,6 +11,7 @@ import pytest
 from src.api_bridge import ApiBridge
 from src.ocr_api_client import OCRApiClient, OCRApiError
 from src.ollama_client import OllamaClient, OllamaConnectionError, OllamaError
+from src.script_runner import ScriptToolError
 from src.task_manager import TaskManager
 
 
@@ -471,4 +472,71 @@ def test_frontend_html_contains_ocr_ui_and_six_arg_bridge_call() -> None:
     assert 'id="imagePreview"' in content
     assert 'id="clearImageBtn"' in content
     assert "api.run_task(taskName, selectedModel, ephemeralPrompt, inputTextVal, currentImageBase64, ocrProvider)" in content
+
+
+def test_get_script_tools_returns_registered_tools(api_bridge: ApiBridge) -> None:
+    """Verify get_script_tools delegates to script_runner.list_tools."""
+    tools = api_bridge.get_script_tools()
+    assert isinstance(tools, list)
+    assert any(tool.get("id") == "docx_to_md" for tool in tools)
+
+
+def test_run_script_tool_success(api_bridge: ApiBridge) -> None:
+    """Verify run_script_tool returns success dict with markdown output."""
+    with patch("src.api_bridge.script_runner.run_tool", return_value="# Converted MD") as mock_run:
+        result = api_bridge.run_script_tool(
+            tool_id="docx_to_md",
+            file_base64="QUJD",
+            filename="report.docx",
+        )
+
+    assert result == {
+        "success": True,
+        "output": "# Converted MD",
+        "error": None,
+    }
+    mock_run.assert_called_once_with(
+        tool_id="docx_to_md",
+        file_base64="QUJD",
+        filename="report.docx",
+    )
+
+
+def test_run_script_tool_script_tool_error(api_bridge: ApiBridge) -> None:
+    """Verify run_script_tool catches ScriptToolError and returns clean error dict."""
+    with patch(
+        "src.api_bridge.script_runner.run_tool",
+        side_effect=ScriptToolError("Pandoc executable not found."),
+    ):
+        result = api_bridge.run_script_tool(
+            tool_id="docx_to_md",
+            file_base64="QUJD",
+            filename="report.docx",
+        )
+
+    assert result == {
+        "success": False,
+        "output": "",
+        "error": "Pandoc executable not found.",
+    }
+
+
+def test_run_script_tool_unexpected_error(api_bridge: ApiBridge) -> None:
+    """Verify run_script_tool catches unexpected exceptions and returns clean error dict."""
+    with patch(
+        "src.api_bridge.script_runner.run_tool",
+        side_effect=RuntimeError("Unexpected failure"),
+    ):
+        result = api_bridge.run_script_tool(
+            tool_id="docx_to_md",
+            file_base64="QUJD",
+            filename="report.docx",
+        )
+
+    assert result == {
+        "success": False,
+        "output": "",
+        "error": "Unexpected failure",
+    }
+
 

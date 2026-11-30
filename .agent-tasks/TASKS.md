@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: Task 14
-- Total Tasks: 13
-- Completed Tasks: 13/13
+- Active Task: Task 15
+- Total Tasks: 14
+- Completed Tasks: 14/14
 
 ---
 
@@ -222,3 +222,18 @@
 - **Quality Gates**:
   - TDD Red-Green-Refactor: `[x]`
   - Working-Run Verification: `[x]` (12/12 new tests passing, 112/112 overall suite passing)
+
+---
+
+### Task 14: Bridge & CLI Parity for Script Tools (`src/api_bridge.py`, `src/cli.py`, `tests/test_api_bridge.py`, `tests/test_cli.py`)
+- **Status**: `[x]`
+- **Owner**: `developer` (`backend-engineering`)
+- **Files**: `src/api_bridge.py`, `src/cli.py`, `tests/test_api_bridge.py`, `tests/test_cli.py`
+- **Acceptance Criteria**:
+  1. `ApiBridge.get_script_tools()` returns `script_runner.list_tools()`. [x]
+  2. `ApiBridge.run_script_tool(tool_id, file_base64, filename)` invokes `script_runner.run_tool(...)`, returns `{"success": True, "output": ..., "error": None}`, and catches `ScriptToolError` / unexpected exceptions. [x]
+  3. `src/cli.py` adds `--list-scripts`, `--script <tool_id>`, and `--file <path>` flags with validation and exit code 0/1 handling. [x]
+  4. Strict TDD: 9 new tests in `tests/test_api_bridge.py` and `tests/test_cli.py` written first and passing. [x]
+- **Quality Gates**:
+  - TDD Red-Green-Refactor: `[x]`
+  - Working-Run Verification: `[x]` (9/9 new tests passing, 121/121 overall suite passing)

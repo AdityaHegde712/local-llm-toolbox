@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: None (All 12 tasks completed)
-- Total Tasks: 12
-- Completed Tasks: 12/12
+- Active Task: Task 14
+- Total Tasks: 13
+- Completed Tasks: 13/13
 
 ---
 
@@ -206,3 +206,19 @@
   4. Dark theme (`#121212`) preserved with zero horizontal overflow. [x]
 - **Quality Gates**:
   - Working-Run Verification: `[x]` (100/100 passing)
+
+---
+
+### Task 13: Extensible Script Runner & Pandoc DOCX-to-MD (`src/script_runner.py`, `tests/test_script_runner.py`)
+- **Status**: `[x]`
+- **Owner**: `developer` (`backend-engineering`)
+- **Files**: `src/script_runner.py`, `tests/test_script_runner.py`
+- **Acceptance Criteria**:
+  1. `ScriptToolError`, `TOOL_REGISTRY`, and `list_tools()` implemented with `docx_to_md` metadata. [x]
+  2. `resolve_pandoc_path()` checks `PANDOC_PATH`, `LOCALAPPDATA\Pandoc\pandoc.exe`, `shutil.which("pandoc")`, or raises `ScriptToolError`. [x]
+  3. `convert_docx_to_md()` supports `file_path` and `file_base64` (stripping `data:...;base64,` prefix, decoding into `TemporaryDirectory`), runs Pandoc (`-f docx -t gfm --wrap=none`), and raises `ScriptToolError` on invalid input or non-zero exit. [x]
+  4. `run_tool()` dispatches `docx_to_md` case-insensitively and raises `ScriptToolError` for unknown `tool_id`. [x]
+  5. Strict TDD: 12 unit tests in `tests/test_script_runner.py` written first and passing. [x]
+- **Quality Gates**:
+  - TDD Red-Green-Refactor: `[x]`
+  - Working-Run Verification: `[x]` (12/12 new tests passing, 112/112 overall suite passing)

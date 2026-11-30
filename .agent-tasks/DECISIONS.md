@@ -61,3 +61,12 @@
   - Extend `OllamaClient.generate()` with optional `images: list[str] | None` (base64) for `/api/generate`.
   - Add `src/ocr_api_client.py` (stdlib `urllib.request`) for OpenAI-compatible vision endpoints configured via `.env.example` (`OCR_API_BASE_URL`, `OCR_API_KEY`, `OCR_API_MODEL`).
   - Add built-in `OCR` task in `TaskManager` enforcing Markdown output.
+
+## D-009: Scripts Utility Tab & Pandoc DOCX-to-Markdown Engine
+- **Status**: Locked
+- **Context**: User requested a generalized "Scripts" tab starting with `.docx` to Markdown conversion (ignoring images). `pandoc 3.10` is already installed locally (`%LOCALAPPDATA%\Pandoc\pandoc.exe`).
+- **Decision**:
+  - Implement an extensible `src/script_runner.py` registry (`list_tools()`, `run_tool()`), starting with `docx_to_md`.
+  - Invoke `pandoc -f docx -t gfm --wrap=none` via `subprocess.run` resolved through a Tool Path Resolution Chain (`PANDOC_PATH` env var -> `%LOCALAPPDATA%\Pandoc\pandoc.exe` -> `shutil.which("pandoc")`).
+  - Expose `get_script_tools()` and `run_script_tool()` on `ApiBridge`, plus `--list-scripts` / `--script` / `--file` on `src/cli.py`.
+- **Rejected Alternatives**: Custom `python-docx` parser (misses nested tables/lists/footnotes, adds dependency); `markitdown` (requires installing extra Python packages when Pandoc 3.10 is already present).

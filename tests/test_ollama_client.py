@@ -289,3 +289,110 @@ class TestGenerate:
             client.generate(model="llama3.2:latest", prompt="Hello")
 
         assert "Failed to parse Ollama response JSON" in str(exc_info.value)
+
+
+class TestEmbed:
+    """Tests for OllamaClient.embed."""
+
+    @patch("urllib.request.urlopen")
+    def test_embed_success(self, mock_urlopen: MagicMock) -> None:
+        mock_data = {
+            "model": "all-minilm",
+            "embeddings": [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]],
+        }
+        mock_urlopen.return_value = _mock_http_response(200, mock_data)
+
+        client = OllamaClient()
+        result = client.embed(model="all-minilm", texts=["hello", "world"])
+
+        assert result == [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]
+        mock_urlopen.assert_called_once()
+        req = mock_urlopen.call_args[0][0]
+        assert req.get_full_url() == "http://127.0.0.1:11434/api/embed"
+        assert req.get_method() == "POST"
+        assert req.headers["Content-type"] == "application/json"
+
+        sent_body = json.loads(req.data.decode("utf-8"))
+        assert sent_body == {
+            "model": "all-minilm",
+            "input": ["hello", "world"],
+        }
+
+    @patch("urllib.request.urlopen")
+    def test_embed_empty_texts_returns_empty_without_http_call(
+        self, mock_urlopen: MagicMock
+    ) -> None:
+        client = OllamaClient()
+        result = client.embed(model="all-minilm", texts=[])
+
+        assert result == []
+        mock_urlopen.assert_not_called()
+
+    def test_embed_empty_model_raises_value_error(self) -> None:
+        client = OllamaClient()
+        with pytest.raises(ValueError, match="Model name cannot be empty"):
+            client.embed(model="   ", texts=["hello"])
+
+    @patch("urllib.request.urlopen")
+    def test_embed_connection_error_raises_ollama_connection_error(
+        self, mock_urlopen: MagicMock
+    ) -> None:
+        mock_urlopen.side_effect = urllib.error.URLError("[Errno 111] Connection refused")
+
+        client = OllamaClient()
+        with pytest.raises(OllamaConnectionError) as exc_info:
+            client.embed(model="all-minilm", texts=["hello"])
+
+        assert "Failed to connect to Ollama" in str(exc_info.value)
+
+    @patch("urllib.request.urlopen")
+    def test_embed_timeout_raises_ollama_connection_error(
+        self, mock_urlopen: MagicMock
+    ) -> None:
+        mock_urlopen.side_effect = TimeoutError("Socket timed out")
+
+        client = OllamaClient()
+        with pytest.raises(OllamaConnectionError) as exc_info:
+            client.embed(model="all-minilm", texts=["hello"])
+
+        assert "timed out" in str(exc_info.value).lower()
+
+    @patch("urllib.request.urlopen")
+    def test_embed_http_error_raises_ollama_api_error(
+        self, mock_urlopen: MagicMock
+    ) -> None:
+        err = urllib.error.HTTPError(
+            url="http://127.0.0.1:11434/api/embed",
+            code=404,
+            msg="model not found",
+            hdrs={},
+            fp=io.BytesIO(b'{"error": "model \'all-minilm\' not found"}'),
+        )
+        mock_urlopen.side_effect = err
+
+        client = OllamaClient()
+        with pytest.raises(OllamaAPIError) as exc_info:
+            client.embed(model="all-minilm", texts=["hello"])
+
+        assert exc_info.value.status_code == 404
+        assert "404" in str(exc_info.value)
+
+    @patch("urllib.request.urlopen")
+    def test_embed_invalid_json_raises_ollama_api_error(
+        self, mock_urlopen: MagicMock
+    ) -> None:
+        mock_urlopen.return_value = _mock_http_response(200, "not-valid-json")
+
+        client = OllamaClient()
+        with pytest.raises(OllamaAPIError, match="Failed to parse Ollama response JSON"):
+            client.embed(model="all-minilm", texts=["hello"])
+
+    @patch("urllib.request.urlopen")
+    def test_embed_malformed_embeddings_raises_ollama_api_error(
+        self, mock_urlopen: MagicMock
+    ) -> None:
+        mock_urlopen.return_value = _mock_http_response(200, {"embeddings": "invalid"})
+
+        client = OllamaClient()
+        with pytest.raises(OllamaAPIError, match="embeddings"):
+            client.embed(model="all-minilm", texts=["hello"])

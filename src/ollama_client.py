@@ -121,43 +121,21 @@ class OllamaClient:
             logger.warning("%s", diagnostic)
             return []
 
-    def generate(
-        self,
-        model: str,
-        prompt: str,
-        system_prompt: str = "",
-        images: list[str] | None = None,
-    ) -> str:
-        """Sends a completion request to Ollama and returns the generated text.
-
-        Makes a POST request to /api/generate with stream=False.
+    def _post_json(self, endpoint: str, payload: dict[str, Any]) -> dict[str, Any]:
+        """Sends a JSON POST request to an Ollama endpoint and parses the JSON response.
 
         Args:
-            model: The name of the model to execute (e.g. 'llama3.2').
-            prompt: User prompt / text input for the model.
-            system_prompt: Optional system instruction prompt to guide model behavior.
-            images: Optional list of base64-encoded images for multimodal models.
+            endpoint: API path starting with '/' (e.g. '/api/generate').
+            payload: JSON-serializable request dictionary.
 
         Returns:
-            The generated response string.
+            Parsed JSON dictionary from the response body.
 
         Raises:
-            ValueError: If model is empty.
             OllamaConnectionError: If network connection fails or times out.
             OllamaAPIError: If Ollama responds with an HTTP error code or malformed JSON.
         """
-        if not model or not model.strip():
-            raise ValueError("Model name cannot be empty")
-
-        url = f"{self.base_url}/api/generate"
-        payload: dict[str, Any] = {
-            "model": model,
-            "prompt": prompt,
-            "system": system_prompt,
-            "stream": False,
-        }
-        if images:
-            payload["images"] = images
+        url = f"{self.base_url}{endpoint}"
         encoded_data = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(
             url,
@@ -196,10 +174,100 @@ class OllamaClient:
             raise OllamaConnectionError(msg) from err
 
         try:
-            response_json: dict[str, Any] = json.loads(raw_bytes.decode("utf-8"))
+            response_json: Any = json.loads(raw_bytes.decode("utf-8"))
         except json.JSONDecodeError as err:
             msg = f"Failed to parse Ollama response JSON: {err}"
             logger.error(msg)
             raise OllamaAPIError(msg) from err
 
+        if not isinstance(response_json, dict):
+            msg = "Malformed Ollama response JSON: expected an object"
+            logger.error(msg)
+            raise OllamaAPIError(msg)
+
+        return response_json
+
+    def generate(
+        self,
+        model: str,
+        prompt: str,
+        system_prompt: str = "",
+        images: list[str] | None = None,
+    ) -> str:
+        """Sends a completion request to Ollama and returns the generated text.
+
+        Makes a POST request to /api/generate with stream=False.
+
+        Args:
+            model: The name of the model to execute (e.g. 'llama3.2').
+            prompt: User prompt / text input for the model.
+            system_prompt: Optional system instruction prompt to guide model behavior.
+            images: Optional list of base64-encoded images for multimodal models.
+
+        Returns:
+            The generated response string.
+
+        Raises:
+            ValueError: If model is empty.
+            OllamaConnectionError: If network connection fails or times out.
+            OllamaAPIError: If Ollama responds with an HTTP error code or malformed JSON.
+        """
+        if not model or not model.strip():
+            raise ValueError("Model name cannot be empty")
+
+        payload: dict[str, Any] = {
+            "model": model,
+            "prompt": prompt,
+            "system": system_prompt,
+            "stream": False,
+        }
+        if images:
+            payload["images"] = images
+
+        response_json = self._post_json("/api/generate", payload)
         return str(response_json.get("response", ""))
+
+    def embed(self, model: str, texts: list[str]) -> list[list[float]]:
+        """Generates embedding vectors for a list of texts via Ollama /api/embed.
+
+        Args:
+            model: The embedding model name (e.g. 'all-minilm').
+            texts: List of text strings to embed.
+
+        Returns:
+            List of embedding vectors (each a list of floats). Returns [] if texts is empty.
+
+        Raises:
+            ValueError: If model is empty.
+            OllamaConnectionError: If network connection fails or times out.
+            OllamaAPIError: If Ollama responds with an HTTP error code or malformed response.
+        """
+        if not model or not model.strip():
+            raise ValueError("Model name cannot be empty")
+
+        if not texts:
+            return []
+
+        payload: dict[str, Any] = {
+            "model": model,
+            "input": texts,
+        }
+        response_json = self._post_json("/api/embed", payload)
+        raw_embeddings = response_json.get("embeddings")
+
+        if not isinstance(raw_embeddings, list):
+            msg = "Malformed Ollama embed response: missing or invalid 'embeddings' list"
+            logger.error(msg)
+            raise OllamaAPIError(msg)
+
+        embeddings: list[list[float]] = []
+        for vec in raw_embeddings:
+            if not isinstance(vec, list) or not all(
+                isinstance(x, (int, float)) and not isinstance(x, bool) for x in vec
+            ):
+                msg = "Malformed Ollama embed response: 'embeddings' must be a list of float lists"
+                logger.error(msg)
+                raise OllamaAPIError(msg)
+            embeddings.append([float(x) for x in vec])
+
+        return embeddings

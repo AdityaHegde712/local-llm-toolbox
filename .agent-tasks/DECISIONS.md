@@ -70,3 +70,12 @@
   - Invoke `pandoc -f docx -t gfm --wrap=none` via `subprocess.run` resolved through a Tool Path Resolution Chain (`PANDOC_PATH` env var -> `%LOCALAPPDATA%\Pandoc\pandoc.exe` -> `shutil.which("pandoc")`).
   - Expose `get_script_tools()` and `run_script_tool()` on `ApiBridge`, plus `--list-scripts` / `--script` / `--file` on `src/cli.py`.
 - **Rejected Alternatives**: Custom `python-docx` parser (misses nested tables/lists/footnotes, adds dependency); `markitdown` (requires installing extra Python packages when Pandoc 3.10 is already present).
+
+## D-010: Directory Semantic Search via Ollama Embeddings (`all-minilm`)
+- **Status**: Locked
+- **Context**: User requested semantic search over `ls -a` directory contents for 1-2 word queries, integrated into the Scripts tab.
+- **Decision**:
+  - Add `OllamaClient.embed(model, texts)` calling `POST /api/embed`.
+  - Implement `src/semantic_search.py` using `all-minilm` (46 MB) embeddings + pure-Python cosine similarity + identifier-normalized token/substring boost (`camelCase`/`snake_case`/`kebab-case` splitting) to return top-K matches without filename hallucination.
+  - Register `semantic_search` in `src/script_runner.py` (`TOOL_REGISTRY`) with `ApiBridge.pick_directory()` native folder dialog and `--dir` / `--query` CLI parity.
+- **Rejected Alternatives**: Tiny generative LLM selecting filenames directly (2/5 — risks filename hallucination, slower, scales poorly on large directories).

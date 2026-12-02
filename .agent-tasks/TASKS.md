@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: None (All Tasks Complete)
-- Total Tasks: 15
-- Completed Tasks: 15/15
+- Active Task: Task 17
+- Total Tasks: 18
+- Completed Tasks: 16/18
 
 ---
 
@@ -205,7 +205,49 @@
   3. Pass base64 image string (without `data:image/...;base64,` prefix) and selected `ocr_provider` to `api.run_task(...)`. [x]
   4. Dark theme (`#121212`) preserved with zero horizontal overflow. [x]
 - **Quality Gates**:
-  - Working-Run Verification: `[x]` (100/100 passing)
+  - Working-Run Verification: `[x]`
+
+---
+
+### Task 16: Ollama Embeddings & Directory Semantic Search (`src/ollama_client.py`, `src/semantic_search.py`)
+- **Status**: `[x]`
+- **Owner**: `developer` (`backend-engineering`)
+- **Files**: `src/ollama_client.py`, `src/semantic_search.py`, `tests/test_ollama_client.py`, `tests/test_semantic_search.py`
+- **Acceptance Criteria**:
+  1. `OllamaClient.embed(model: str, texts: list[str]) -> list[list[float]]` posts to `/api/embed` and returns embedding vectors, raising `OllamaConnectionError` / `OllamaAPIError` on failure. [x]
+  2. `src/semantic_search.py` implements `list_directory_entries`, `normalize_entry_name`, `cosine_similarity`, `search_directory(directory, query, top_k=3, model="all-minilm")`, and `format_results_markdown`. [x]
+  3. Strict TDD: Unit tests cover `/api/embed`, identifier normalization, cosine math, lexical boost, and missing directory errors. [x]
+- **Quality Gates**:
+  - TDD Red-Green-Refactor: `[x]`
+  - Working-Run Verification: `[x]` (30/30 new tests passing, 152/152 overall suite passing)
+
+---
+
+### Task 17: Scripts Registry, Native Folder Picker & CLI Parity (`src/script_runner.py`, `src/api_bridge.py`, `src/cli.py`)
+- **Status**: `[ ]`
+- **Owner**: `developer` (`backend-engineering`)
+- **Files**: `src/script_runner.py`, `src/api_bridge.py`, `src/cli.py`, `tests/test_script_runner.py`, `tests/test_api_bridge.py`, `tests/test_cli.py`
+- **Acceptance Criteria**:
+  1. Register `semantic_search` in `src/script_runner.py` (`TOOL_REGISTRY`) returning formatted Markdown results.
+  2. Add `ApiBridge.pick_directory()` using pywebview `FOLDER_DIALOG` and extend `run_script_tool` to accept `directory`, `query`, `top_k`.
+  3. Add `--dir`, `--query`, `--top-k` flags to `src/cli.py` for `--script semantic_search`.
+  4. Strict TDD: Unit tests cover registry, bridge, folder picker, and CLI.
+- **Quality Gates**:
+  - TDD Red-Green-Refactor: `[ ]`
+  - Working-Run Verification: `[ ]`
+
+---
+
+### Task 18: Frontend Directory Semantic Search UI in Scripts Tab (`src/web/index.html`)
+- **Status**: `[ ]`
+- **Owner**: `developer` (`frontend-engineering`)
+- **Files**: `src/web/index.html`, `tests/test_api_bridge.py`
+- **Acceptance Criteria**:
+  1. Switching `#scriptToolSelect` between `docx_to_md` and `semantic_search` toggles between the `.docx` dropzone and the Directory Search panel (`#scriptDirInput`, `#browseDirBtn`, `#scriptQueryInput`, `#scriptTopKSelect`).
+  2. Clicking `#browseDirBtn` invokes `api.pick_directory()` and populates `#scriptDirInput`.
+  3. Running `semantic_search` displays Markdown-formatted top matches in `#scriptOutputArea`.
+- **Quality Gates**:
+  - Working-Run Verification: `[ ]` (100/100 passing)
 
 ---
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import urllib.error
+import urllib.parse
 import urllib.request
 from typing import Any
 
@@ -61,6 +62,22 @@ class OllamaClient:
         self.timeout = timeout
         self.last_error: str | None = None
 
+    def _is_local_url(self) -> bool:
+        """Returns True if base_url targets a loopback/localhost address."""
+        hostname = urllib.parse.urlparse(self.base_url).hostname
+        return hostname in {"127.0.0.1", "localhost", "::1"}
+
+    def _open_request(self, req: urllib.request.Request) -> Any:
+        """Opens an HTTP request, bypassing system proxies for localhost targets."""
+        if (
+            self._is_local_url()
+            and urllib.request.getproxies()
+            and getattr(urllib.request.urlopen, "__module__", "") == "urllib.request"
+        ):
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            return opener.open(req, timeout=self.timeout)
+        return urllib.request.urlopen(req, timeout=self.timeout)
+
     def list_models(self) -> list[str]:
         """Queries Ollama for currently available/downloaded models.
 
@@ -75,7 +92,7 @@ class OllamaClient:
         req = urllib.request.Request(url, method="GET")
 
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            with self._open_request(req) as resp:
                 raw_bytes = resp.read()
                 data: dict[str, Any] = json.loads(raw_bytes.decode("utf-8"))
                 models_data = data.get("models", [])
@@ -145,7 +162,7 @@ class OllamaClient:
         )
 
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            with self._open_request(req) as resp:
                 raw_bytes = resp.read()
 
         except urllib.error.HTTPError as err:

@@ -396,3 +396,39 @@ class TestEmbed:
         client = OllamaClient()
         with pytest.raises(OllamaAPIError, match="embeddings"):
             client.embed(model="all-minilm", texts=["hello"])
+
+
+class TestLocalhostProxyBypass:
+    """Tests for bypassing system HTTP proxies on localhost Ollama requests."""
+
+    @patch("urllib.request.build_opener")
+    @patch("urllib.request.ProxyHandler")
+    @patch("urllib.request.getproxies", return_value={"http": "http://127.0.0.1:59541"})
+    def test_local_client_bypasses_proxy_in_list_models_and_post_json(
+        self,
+        mock_getproxies: MagicMock,
+        mock_proxy_handler: MagicMock,
+        mock_build_opener: MagicMock,
+    ) -> None:
+        mock_opener = MagicMock()
+        mock_opener.open.side_effect = [
+            _mock_http_response(200, {"models": [{"name": "llama3.2:latest"}]}),
+            _mock_http_response(200, {"response": "ok"}),
+        ]
+        mock_build_opener.return_value = mock_opener
+
+        client = OllamaClient(base_url="http://127.0.0.1:11434", timeout=30.0)
+        models = client.list_models()
+        reply = client.generate(model="llama3.2:latest", prompt="hi")
+
+        assert models == ["llama3.2:latest"]
+        assert reply == "ok"
+        assert mock_getproxies.call_count == 2
+        mock_proxy_handler.assert_called_with({})
+        assert mock_proxy_handler.call_count == 2
+        mock_build_opener.assert_called_with(mock_proxy_handler.return_value)
+        assert mock_build_opener.call_count == 2
+        assert mock_opener.open.call_count == 2
+        for call in mock_opener.open.call_args_list:
+            assert call.kwargs["timeout"] == 30.0
+

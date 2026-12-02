@@ -701,7 +701,7 @@
           <span id="scriptToolDesc" class="hint-text"></span>
         </div>
 
-        <div class="form-group">
+        <div id="scriptFileSection" class="form-group">
           <label for="scriptFileInput">Input File</label>
           <input type="file" id="scriptFileInput" accept=".docx" hidden>
           <div id="scriptDropzone" class="dropzone" tabindex="0" role="button" aria-label="Select or drop a file">
@@ -711,6 +711,27 @@
             <div class="image-meta-row">
               <span id="scriptFileInfo" class="image-meta"></span>
               <button type="button" id="clearScriptFileBtn" class="btn btn-danger">Clear</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="scriptDirSection" style="display: none;">
+          <div class="form-group">
+            <label for="scriptDirInput">Target Directory</label>
+            <div class="input-row">
+              <input type="text" id="scriptDirInput" placeholder="C:\path\to\directory" style="flex: 1;">
+              <button type="button" id="browseDirBtn" class="btn btn-secondary">Browse...</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="scriptQueryInput">Search Query &amp; Top Matches</label>
+            <div class="input-row">
+              <input type="text" id="scriptQueryInput" placeholder="1-2 word search (e.g. auth, config, tax)" style="flex: 1;">
+              <select id="scriptTopKSelect" style="width: auto; min-width: 110px;">
+                <option value="3" selected>Top 3</option>
+                <option value="5">Top 5</option>
+                <option value="10">Top 10</option>
+              </select>
             </div>
           </div>
         </div>
@@ -820,11 +841,38 @@
               id: "docx_to_md",
               name: "DOCX to Markdown (Pandoc)",
               description: "Convert a .docx Word document to clean GitHub-Flavored Markdown (ignores images).",
-              accept: ".docx"
+              accept: ".docx",
+              input_mode: "file"
+            },
+            {
+              id: "semantic_search",
+              name: "Directory Semantic Search (all-minilm)",
+              description: "Rank directory contents (ls -a) by semantic similarity to a short query.",
+              accept: "",
+              input_mode: "directory_search"
             }
           ]),
-          run_script_tool: async (toolId, fileBase64, filename) => {
+          pick_directory: async () => ({
+            success: true,
+            path: "C:\\Users\\demo\\Projects",
+            error: null
+          }),
+          run_script_tool: async (toolId, fileBase64, filename, directory, query, topK) => {
             await new Promise(r => setTimeout(r, 400));
+            if (toolId === "semantic_search") {
+              if (!directory || !directory.trim()) {
+                return { success: false, output: "", error: "Please enter or browse to a target directory." };
+              }
+              if (!query || !query.trim()) {
+                return { success: false, output: "", error: "Please enter a search query." };
+              }
+              const k = topK || 3;
+              return {
+                success: true,
+                output: `### Semantic Search Results (Top ${k})\n- **Directory**: ${directory}\n- **Query**: ${query}\n\n1. \`config.json\` (score: 0.912)\n2. \`auth_service.py\` (score: 0.847)\n3. \`README.md\` (score: 0.731)`,
+                error: null
+              };
+            }
             if (!fileBase64 || !fileBase64.trim()) {
               return { success: false, output: "", error: "Please select a file before running the script." };
             }
@@ -909,6 +957,12 @@
     const tasksListContainer = document.getElementById('tasksListContainer');
     const scriptToolSelect = document.getElementById('scriptToolSelect');
     const scriptToolDesc = document.getElementById('scriptToolDesc');
+    const scriptFileSection = document.getElementById('scriptFileSection');
+    const scriptDirSection = document.getElementById('scriptDirSection');
+    const scriptDirInput = document.getElementById('scriptDirInput');
+    const browseDirBtn = document.getElementById('browseDirBtn');
+    const scriptQueryInput = document.getElementById('scriptQueryInput');
+    const scriptTopKSelect = document.getElementById('scriptTopKSelect');
     const scriptDropzone = document.getElementById('scriptDropzone');
     const scriptFileInput = document.getElementById('scriptFileInput');
     const scriptFileMetaWrap = document.getElementById('scriptFileMetaWrap');
@@ -1372,6 +1426,9 @@
     function onScriptToolChange() {
       const selectedId = scriptToolSelect.value;
       const tool = currentScriptTools.find(t => t.id === selectedId) || currentScriptTools[0];
+      const isDirSearch = Boolean(tool && (tool.input_mode === 'directory_search' || tool.id === 'semantic_search'));
+      scriptFileSection.style.display = isDirSearch ? 'none' : 'block';
+      scriptDirSection.style.display = isDirSearch ? 'block' : 'none';
       if (tool) {
         scriptToolDesc.textContent = tool.description || '';
         scriptFileInput.setAttribute('accept', tool.accept || '.docx');
@@ -1451,15 +1508,53 @@
       }
     });
     clearScriptFileBtn.addEventListener('click', clearScriptFile);
+    browseDirBtn.addEventListener('click', async () => {
+      const api = await getApi();
+      scriptErrorBanner.style.display = 'none';
+      try {
+        const res = await api.pick_directory();
+        if (res && res.success && res.path) {
+          scriptDirInput.value = res.path;
+        } else if (res && res.error && res.error !== 'Selection cancelled.') {
+          scriptErrorBanner.textContent = res.error;
+          scriptErrorBanner.style.display = 'flex';
+        }
+      } catch (err) {
+        scriptErrorBanner.textContent = `Directory picker error: ${err}`;
+        scriptErrorBanner.style.display = 'flex';
+      }
+    });
 
     runScriptBtn.addEventListener('click', async () => {
       const api = await getApi();
       const toolId = scriptToolSelect.value;
+      const selectedTool = currentScriptTools.find(t => t.id === toolId) || currentScriptTools[0];
+      const isDirSearch = Boolean(
+        selectedTool && (selectedTool.input_mode === 'directory_search' || selectedTool.id === 'semantic_search')
+      );
 
       scriptErrorBanner.style.display = 'none';
       scriptOutputArea.value = '';
 
-      if (!currentScriptFileBase64) {
+      let dirPath = '';
+      let queryText = '';
+      let topK = 3;
+
+      if (isDirSearch) {
+        dirPath = scriptDirInput.value.trim();
+        queryText = scriptQueryInput.value.trim();
+        topK = parseInt(scriptTopKSelect.value, 10) || 3;
+        if (!dirPath) {
+          scriptErrorBanner.textContent = 'Please enter or browse to a target directory.';
+          scriptErrorBanner.style.display = 'flex';
+          return;
+        }
+        if (!queryText) {
+          scriptErrorBanner.textContent = 'Please enter a search query.';
+          scriptErrorBanner.style.display = 'flex';
+          return;
+        }
+      } else if (!currentScriptFileBase64) {
         scriptErrorBanner.textContent = 'Please select a file before running the script.';
         scriptErrorBanner.style.display = 'flex';
         return;
@@ -1469,7 +1564,9 @@
       scriptStatusIndicator.style.display = 'flex';
 
       try {
-        const res = await api.run_script_tool(toolId, currentScriptFileBase64, currentScriptFilename);
+        const res = isDirSearch
+          ? await api.run_script_tool(toolId, '', '', dirPath, queryText, topK)
+          : await api.run_script_tool(toolId, currentScriptFileBase64, currentScriptFilename);
         if (res.success) {
           scriptOutputArea.value = res.output || '';
         } else {

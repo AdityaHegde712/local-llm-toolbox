@@ -662,4 +662,20 @@ def test_run_script_tool_semantic_search_passes_directory_query_top_k(
     )
 
 
+def test_frontend_html_contains_semantic_search_ui_and_bridge_calls() -> None:
+    """Verify src/web/index.html exposes directory semantic search UI and bridge calls."""
+    html_path = Path(__file__).resolve().parent.parent / "src" / "web" / "index.html"
+    content = html_path.read_text(encoding="utf-8")
+
+    assert 'id="scriptFileSection"' in content
+    assert 'id="scriptDirSection"' in content
+    assert 'id="scriptDirInput"' in content
+    assert 'id="browseDirBtn"' in content
+    assert 'id="scriptQueryInput"' in content
+    assert 'id="scriptTopKSelect"' in content
+    assert "pick_directory" in content
+    assert "semantic_search" in content
+
+
+
 

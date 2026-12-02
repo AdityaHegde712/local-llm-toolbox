@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: Task 18
+- Active Task: None (All Tasks Completed)
 - Total Tasks: 18
-- Completed Tasks: 17/18
+- Completed Tasks: 18/18
 
 ---
 
@@ -239,15 +239,16 @@
 ---
 
 ### Task 18: Frontend Directory Semantic Search UI in Scripts Tab (`src/web/index.html`)
-- **Status**: `[ ]`
+- **Status**: `[x]`
 - **Owner**: `developer` (`frontend-engineering`)
 - **Files**: `src/web/index.html`, `tests/test_api_bridge.py`
 - **Acceptance Criteria**:
-  1. Switching `#scriptToolSelect` between `docx_to_md` and `semantic_search` toggles between the `.docx` dropzone and the Directory Search panel (`#scriptDirInput`, `#browseDirBtn`, `#scriptQueryInput`, `#scriptTopKSelect`).
-  2. Clicking `#browseDirBtn` invokes `api.pick_directory()` and populates `#scriptDirInput`.
-  3. Running `semantic_search` displays Markdown-formatted top matches in `#scriptOutputArea`.
+  1. Switching `#scriptToolSelect` between `docx_to_md` and `semantic_search` toggles between the `.docx` dropzone (`#scriptFileSection`) and the Directory Search panel (`#scriptDirSection`, `#scriptDirInput`, `#browseDirBtn`, `#scriptQueryInput`, `#scriptTopKSelect`). [x]
+  2. Clicking `#browseDirBtn` invokes `api.pick_directory()` and populates `#scriptDirInput`. [x]
+  3. Running `semantic_search` displays Markdown-formatted top matches in `#scriptOutputArea` and `initMockApi()` supports `semantic_search` and `pick_directory()`. [x]
 - **Quality Gates**:
-  - Working-Run Verification: `[ ]` (100/100 passing)
+  - TDD Red-Green-Refactor: `[x]`
+  - Working-Run Verification: `[x]` (1 new test + 167 existing = 168/168 overall suite passing)
 
 ---
 

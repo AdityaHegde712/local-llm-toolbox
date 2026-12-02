@@ -115,6 +115,26 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Path to input file for --script execution.",
     )
+    parser.add_argument(
+        "--dir",
+        dest="directory",
+        type=str,
+        default=None,
+        help="Target directory path for --script semantic_search.",
+    )
+    parser.add_argument(
+        "--query",
+        type=str,
+        default=None,
+        help="Search query string for --script semantic_search.",
+    )
+    parser.add_argument(
+        "--top-k",
+        dest="top_k",
+        type=int,
+        default=3,
+        help="Maximum number of results for --script semantic_search (default: 3).",
+    )
     return parser
 
 
@@ -271,16 +291,45 @@ def handle_list_scripts() -> int:
     return 0
 
 
-def handle_run_script(tool_id: str, file_path: Optional[str]) -> int:
-    """Execute a local script tool against a file path.
+def handle_run_script(
+    tool_id: str,
+    file_path: Optional[str],
+    directory: Optional[str] = None,
+    query: Optional[str] = None,
+    top_k: int = 3,
+) -> int:
+    """Execute a local script tool against a file path or directory search query.
 
     Args:
         tool_id: Registered script tool ID.
-        file_path: Path to input file.
+        file_path: Path to input file (for file-based scripts).
+        directory: Target directory path (for semantic_search).
+        query: Search query string (for semantic_search).
+        top_k: Maximum number of matches to return (for semantic_search).
 
     Returns:
         0 on success, 1 on validation or execution error.
     """
+    if tool_id.strip().lower() == "semantic_search":
+        if not directory or not directory.strip():
+            sys.stderr.write("Error: --dir is required when running --script semantic_search.\n")
+            return 1
+        if not query or not query.strip():
+            sys.stderr.write("Error: --query is required when running --script semantic_search.\n")
+            return 1
+        try:
+            output = script_runner.run_tool(
+                tool_id=tool_id,
+                directory=directory,
+                query=query,
+                top_k=top_k,
+            )
+        except ScriptToolError as exc:
+            sys.stderr.write(f"Error: {exc}\n")
+            return 1
+        print(output)
+        return 0
+
     if not file_path or not file_path.strip():
         sys.stderr.write("Error: --file is required when running --script.\n")
         return 1
@@ -331,7 +380,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return handle_list_scripts()
 
     if args.script:
-        return handle_run_script(tool_id=args.script, file_path=args.file)
+        return handle_run_script(
+            tool_id=args.script,
+            file_path=args.file,
+            directory=args.directory,
+            query=args.query,
+            top_k=args.top_k,
+        )
 
     if args.add_task:
         return handle_add_task(

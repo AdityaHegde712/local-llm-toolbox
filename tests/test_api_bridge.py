@@ -561,4 +561,105 @@ def test_frontend_html_contains_scripts_tab_and_bridge_calls() -> None:
     assert "run_script_tool" in content
 
 
+def test_pick_directory_success(api_bridge: ApiBridge) -> None:
+    """Verify pick_directory returns selected folder path when user picks a directory."""
+    mock_window = MagicMock()
+    mock_window.create_file_dialog.return_value = ("C:/Users/test/Projects",)
+
+    with patch("src.api_bridge.webview") as mock_webview:
+        mock_webview.active_window.return_value = mock_window
+        mock_webview.FileDialog.FOLDER = 20
+
+        result = api_bridge.pick_directory()
+
+    assert result == {
+        "success": True,
+        "path": "C:/Users/test/Projects",
+        "error": None,
+    }
+    mock_window.create_file_dialog.assert_called_once_with(20)
+
+
+def test_pick_directory_cancelled(api_bridge: ApiBridge) -> None:
+    """Verify pick_directory returns cancellation error when dialog returns None or empty."""
+    mock_window = MagicMock()
+    mock_window.create_file_dialog.return_value = None
+
+    with patch("src.api_bridge.webview") as mock_webview:
+        mock_webview.active_window.return_value = mock_window
+        mock_webview.FileDialog.FOLDER = 20
+
+        result = api_bridge.pick_directory()
+
+    assert result == {
+        "success": False,
+        "path": "",
+        "error": "Selection cancelled.",
+    }
+
+
+def test_pick_directory_no_active_window(api_bridge: ApiBridge) -> None:
+    """Verify pick_directory returns error when no active pywebview window exists."""
+    with patch("src.api_bridge.webview") as mock_webview:
+        mock_webview.active_window.return_value = None
+
+        result = api_bridge.pick_directory()
+
+    assert result == {
+        "success": False,
+        "path": "",
+        "error": "No active window available.",
+    }
+
+
+def test_pick_directory_fallback_folder_dialog_constant(api_bridge: ApiBridge) -> None:
+    """Verify pick_directory falls back to webview.FOLDER_DIALOG if FileDialog is absent."""
+    mock_window = MagicMock()
+    mock_window.create_file_dialog.return_value = ("/tmp/selected",)
+
+    fake_webview = MagicMock(spec=["active_window", "FOLDER_DIALOG"])
+    fake_webview.active_window.return_value = mock_window
+    fake_webview.FOLDER_DIALOG = 20
+
+    with patch("src.api_bridge.webview", fake_webview):
+        result = api_bridge.pick_directory()
+
+    assert result == {
+        "success": True,
+        "path": "/tmp/selected",
+        "error": None,
+    }
+    mock_window.create_file_dialog.assert_called_once_with(20)
+
+
+def test_run_script_tool_semantic_search_passes_directory_query_top_k(
+    api_bridge: ApiBridge,
+) -> None:
+    """Verify run_script_tool forwards directory, query, and top_k to script_runner.run_tool."""
+    with patch(
+        "src.api_bridge.script_runner.run_tool",
+        return_value="### Semantic Search Results\n",
+    ) as mock_run:
+        result = api_bridge.run_script_tool(
+            tool_id="semantic_search",
+            directory="C:/docs",
+            query="budget",
+            top_k=5,
+        )
+
+    assert result == {
+        "success": True,
+        "output": "### Semantic Search Results\n",
+        "error": None,
+    }
+    mock_run.assert_called_once_with(
+        tool_id="semantic_search",
+        file_base64="",
+        filename="",
+        directory="C:/docs",
+        query="budget",
+        top_k=5,
+    )
+
+
 

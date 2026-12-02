@@ -12,6 +12,13 @@ import tempfile
 from pathlib import Path
 from typing import Optional, Union
 
+from src.ollama_client import OllamaError
+from src.semantic_search import (
+    SemanticSearchError,
+    format_results_markdown,
+    search_directory,
+)
+
 _DATA_URI_PREFIX_RE = re.compile(r"^data:[^;]*;base64,", re.IGNORECASE)
 _PANDOC_TIMEOUT_SECONDS = 60
 
@@ -26,7 +33,15 @@ TOOL_REGISTRY: list[dict[str, str]] = [
         "name": "DOCX to Markdown (Pandoc)",
         "description": "Convert a .docx Word document to clean GitHub-Flavored Markdown (ignores images).",
         "accept": ".docx",
-    }
+        "input_mode": "file",
+    },
+    {
+        "id": "semantic_search",
+        "name": "Directory Semantic Search (all-minilm)",
+        "description": "Rank directory contents (ls -a) by semantic similarity to a short query.",
+        "accept": "",
+        "input_mode": "directory_search",
+    },
 ]
 
 
@@ -123,6 +138,10 @@ def run_tool(
     file_path: Optional[Union[str, Path]] = None,
     file_base64: str = "",
     filename: str = "",
+    directory: str = "",
+    query: str = "",
+    top_k: int = 3,
+    model: str = "all-minilm",
 ) -> str:
     """Dispatch a registered script tool by ID."""
     normalized_id = tool_id.strip().lower()
@@ -131,6 +150,21 @@ def run_tool(
             file_path=file_path,
             file_base64=file_base64,
             filename=filename,
+        )
+    if normalized_id == "semantic_search":
+        try:
+            results = search_directory(
+                directory=directory,
+                query=query,
+                top_k=top_k,
+                model=model,
+            )
+        except (SemanticSearchError, OllamaError) as exc:
+            raise ScriptToolError(str(exc)) from exc
+        return format_results_markdown(
+            directory=directory,
+            query=query,
+            results=results,
         )
 
     raise ScriptToolError(f"Unknown tool: {tool_id}")

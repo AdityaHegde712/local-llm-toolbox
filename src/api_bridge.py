@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List, Optional
 
+import webview
+
 from src import script_runner
 from src.ocr_api_client import OCRApiClient, OCRApiError
 from src.ollama_client import OllamaClient, OllamaError
@@ -269,28 +271,91 @@ class ApiBridge:
         """
         return script_runner.list_tools()
 
+    def pick_directory(self) -> Dict[str, Any]:
+        """Open a native folder selection dialog using pywebview.
+
+        Returns:
+            Dictionary with 'success' (bool), 'path' (str), and 'error' (str or None).
+        """
+        window = webview.active_window()
+        if window is None:
+            return {
+                "success": False,
+                "path": "",
+                "error": "No active window available.",
+            }
+
+        file_dialog_cls = getattr(webview, "FileDialog", None)
+        folder_dialog = (
+            getattr(file_dialog_cls, "FOLDER", None)
+            if file_dialog_cls is not None
+            else None
+        )
+        if folder_dialog is None:
+            folder_dialog = getattr(webview, "FOLDER_DIALOG", None)
+
+        try:
+            selected = window.create_file_dialog(folder_dialog)
+        except Exception as exc:
+            logger.warning("Failed to open directory picker: %s", exc)
+            return {
+                "success": False,
+                "path": "",
+                "error": str(exc),
+            }
+
+        if not selected:
+            return {
+                "success": False,
+                "path": "",
+                "error": "Selection cancelled.",
+            }
+
+        return {
+            "success": True,
+            "path": str(selected[0]),
+            "error": None,
+        }
+
     def run_script_tool(
         self,
         tool_id: str,
         file_base64: str = "",
         filename: str = "",
+        directory: str = "",
+        query: str = "",
+        top_k: int = 3,
     ) -> Dict[str, Any]:
-        """Execute a registered local script tool with a base64-encoded file payload.
+        """Execute a registered local script tool with file or directory-search inputs.
 
         Args:
             tool_id: Identifier of the registered script tool.
             file_base64: Base64-encoded file payload (raw or data URI).
             filename: Original filename for extension/stem context.
+            directory: Target directory path for directory-search tools.
+            query: Search query string for directory-search tools.
+            top_k: Maximum number of results to return for directory-search tools.
 
         Returns:
             Dictionary with 'success' (bool), 'output' (str), and 'error' (str or None).
         """
         try:
-            output = script_runner.run_tool(
-                tool_id=tool_id,
-                file_base64=file_base64,
-                filename=filename,
-            )
+            run_kwargs: Dict[str, Any] = {
+                "tool_id": tool_id,
+                "file_base64": file_base64,
+                "filename": filename,
+            }
+            if (
+                tool_id.strip().lower() == "semantic_search"
+                or directory
+                or query
+                or top_k != 3
+            ):
+                run_kwargs["directory"] = directory
+                run_kwargs["query"] = query
+                run_kwargs["top_k"] = top_k
+
+            output = script_runner.run_tool(**run_kwargs)
             return {
                 "success": True,
                 "output": output,

@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from src.ollama_client import OllamaError
 from src.script_runner import (
     TOOL_REGISTRY,
     ScriptToolError,
@@ -17,6 +18,7 @@ from src.script_runner import (
     resolve_pandoc_path,
     run_tool,
 )
+from src.semantic_search import SemanticSearchError
 
 
 def test_list_tools_returns_docx_to_md() -> None:
@@ -29,9 +31,24 @@ def test_list_tools_returns_docx_to_md() -> None:
         "name": "DOCX to Markdown (Pandoc)",
         "description": "Convert a .docx Word document to clean GitHub-Flavored Markdown (ignores images).",
         "accept": ".docx",
+        "input_mode": "file",
     }
     assert expected in tools
     assert any(t["id"] == "docx_to_md" for t in TOOL_REGISTRY)
+
+
+def test_list_tools_includes_semantic_search() -> None:
+    """list_tools returns semantic_search metadata with directory_search input_mode."""
+    tools = list_tools()
+    expected = {
+        "id": "semantic_search",
+        "name": "Directory Semantic Search (all-minilm)",
+        "description": "Rank directory contents (ls -a) by semantic similarity to a short query.",
+        "accept": "",
+        "input_mode": "directory_search",
+    }
+    assert expected in tools
+    assert any(t["id"] == "semantic_search" for t in TOOL_REGISTRY)
 
 
 def test_resolve_pandoc_path_from_env(
@@ -194,3 +211,54 @@ def test_run_tool_unknown_raises() -> None:
     """run_tool raises ScriptToolError for an unknown tool_id."""
     with pytest.raises(ScriptToolError, match="Unknown tool"):
         run_tool("nonexistent_tool")
+
+
+def test_run_tool_semantic_search_success(tmp_path: Path) -> None:
+    """run_tool dispatches semantic_search and formats results as Markdown."""
+    fake_results = [
+        {"rank": 1, "name": "readme.md", "type": "file", "path": str(tmp_path / "readme.md"), "score": 0.92}
+    ]
+    with (
+        patch("src.script_runner.search_directory", return_value=fake_results) as mock_search,
+        patch("src.script_runner.format_results_markdown", return_value="### Semantic Search Results\n...") as mock_fmt,
+    ):
+        output = run_tool(
+            "SEMANTIC_SEARCH",
+            directory=str(tmp_path),
+            query="readme",
+            top_k=5,
+            model="all-minilm",
+        )
+
+    assert output == "### Semantic Search Results\n..."
+    mock_search.assert_called_once_with(
+        directory=str(tmp_path),
+        query="readme",
+        top_k=5,
+        model="all-minilm",
+    )
+    mock_fmt.assert_called_once_with(
+        directory=str(tmp_path),
+        query="readme",
+        results=fake_results,
+    )
+
+
+def test_run_tool_semantic_search_wraps_semantic_search_error() -> None:
+    """run_tool catches SemanticSearchError and raises ScriptToolError."""
+    with patch(
+        "src.script_runner.search_directory",
+        side_effect=SemanticSearchError("Query cannot be empty"),
+    ):
+        with pytest.raises(ScriptToolError, match="Query cannot be empty"):
+            run_tool("semantic_search", directory="/tmp", query="")
+
+
+def test_run_tool_semantic_search_wraps_ollama_error() -> None:
+    """run_tool catches OllamaError and raises ScriptToolError."""
+    with patch(
+        "src.script_runner.search_directory",
+        side_effect=OllamaError("Connection refused"),
+    ):
+        with pytest.raises(ScriptToolError, match="Connection refused"):
+            run_tool("semantic_search", directory="/tmp", query="test")

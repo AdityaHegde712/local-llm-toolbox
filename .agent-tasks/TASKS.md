@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: Task 17
+- Active Task: Task 18
 - Total Tasks: 18
-- Completed Tasks: 16/18
+- Completed Tasks: 17/18
 
 ---
 
@@ -224,17 +224,17 @@
 ---
 
 ### Task 17: Scripts Registry, Native Folder Picker & CLI Parity (`src/script_runner.py`, `src/api_bridge.py`, `src/cli.py`)
-- **Status**: `[ ]`
+- **Status**: `[x]`
 - **Owner**: `developer` (`backend-engineering`)
 - **Files**: `src/script_runner.py`, `src/api_bridge.py`, `src/cli.py`, `tests/test_script_runner.py`, `tests/test_api_bridge.py`, `tests/test_cli.py`
 - **Acceptance Criteria**:
-  1. Register `semantic_search` in `src/script_runner.py` (`TOOL_REGISTRY`) returning formatted Markdown results.
-  2. Add `ApiBridge.pick_directory()` using pywebview `FOLDER_DIALOG` and extend `run_script_tool` to accept `directory`, `query`, `top_k`.
-  3. Add `--dir`, `--query`, `--top-k` flags to `src/cli.py` for `--script semantic_search`.
-  4. Strict TDD: Unit tests cover registry, bridge, folder picker, and CLI.
+  1. Register `semantic_search` in `src/script_runner.py` (`TOOL_REGISTRY`) returning formatted Markdown results. [x]
+  2. Add `ApiBridge.pick_directory()` using pywebview `FOLDER_DIALOG` and extend `run_script_tool` to accept `directory`, `query`, `top_k`. [x]
+  3. Add `--dir`, `--query`, `--top-k` flags to `src/cli.py` for `--script semantic_search`. [x]
+  4. Strict TDD: Unit tests cover registry, bridge, folder picker, and CLI. [x]
 - **Quality Gates**:
-  - TDD Red-Green-Refactor: `[ ]`
-  - Working-Run Verification: `[ ]`
+  - TDD Red-Green-Refactor: `[x]`
+  - Working-Run Verification: `[x]` (15 new tests + 152 existing = 167/167 overall suite passing)
 
 ---
 

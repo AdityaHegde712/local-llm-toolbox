@@ -720,3 +720,104 @@ class TestScriptCLI:
         captured = capsys.readouterr()
         assert "Pandoc conversion failed: bad file" in captured.err
 
+    def test_list_scripts_includes_semantic_search(
+        self,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """--list-scripts includes semantic_search in output."""
+        exit_code = main(["--list-scripts"])
+        assert exit_code == 0
+
+        captured = capsys.readouterr()
+        assert "semantic_search" in captured.out
+
+    def test_run_script_semantic_search_success(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """--script semantic_search --dir ... --query ... --top-k ... prints Markdown and exits 0."""
+        with patch(
+            "src.cli.script_runner.run_tool",
+            return_value="### Semantic Search Results\n| 1 | `notes.txt` |",
+        ) as mock_run:
+            exit_code = main([
+                "--script", "semantic_search",
+                "--dir", str(tmp_path),
+                "--query", "notes",
+                "--top-k", "5",
+            ])
+
+        assert exit_code == 0
+        captured = capsys.readouterr()
+        assert "### Semantic Search Results" in captured.out
+        mock_run.assert_called_once_with(
+            tool_id="semantic_search",
+            directory=str(tmp_path),
+            query="notes",
+            top_k=5,
+        )
+
+    def test_run_script_semantic_search_default_top_k(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """--script semantic_search defaults --top-k to 3."""
+        with patch("src.cli.script_runner.run_tool", return_value="ok") as mock_run:
+            exit_code = main([
+                "--script", "semantic_search",
+                "--dir", str(tmp_path),
+                "--query", "config",
+            ])
+
+        assert exit_code == 0
+        mock_run.assert_called_once_with(
+            tool_id="semantic_search",
+            directory=str(tmp_path),
+            query="config",
+            top_k=3,
+        )
+
+    def test_run_script_semantic_search_missing_dir_exits_1(
+        self,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """--script semantic_search without --dir prints error to stderr and exits 1."""
+        exit_code = main(["--script", "semantic_search", "--query", "config"])
+        assert exit_code == 1
+
+        captured = capsys.readouterr()
+        assert "--dir" in captured.err
+
+    def test_run_script_semantic_search_missing_query_exits_1(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """--script semantic_search without --query prints error to stderr and exits 1."""
+        exit_code = main(["--script", "semantic_search", "--dir", str(tmp_path)])
+        assert exit_code == 1
+
+        captured = capsys.readouterr()
+        assert "--query" in captured.err
+
+    def test_run_script_semantic_search_tool_error_exits_1(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """ScriptToolError during semantic_search prints error to stderr and exits 1."""
+        with patch(
+            "src.cli.script_runner.run_tool",
+            side_effect=ScriptToolError("Directory does not exist"),
+        ):
+            exit_code = main([
+                "--script", "semantic_search",
+                "--dir", str(tmp_path),
+                "--query", "config",
+            ])
+
+        assert exit_code == 1
+        captured = capsys.readouterr()
+        assert "Directory does not exist" in captured.err
+

@@ -9,12 +9,21 @@ import pytest
 
 from src.semantic_search import (
     SemanticSearchError,
+    clear_embedding_cache,
     cosine_similarity,
     format_results_markdown,
     list_directory_entries,
     normalize_entry_name,
     search_directory,
 )
+
+
+@pytest.fixture(autouse=True)
+def _reset_embedding_cache() -> None:
+    """Ensure each test starts and ends with a clean embedding cache."""
+    clear_embedding_cache()
+    yield
+    clear_embedding_cache()
 
 
 class TestListDirectoryEntries:
@@ -184,6 +193,137 @@ class TestSearchDirectory:
     def test_missing_directory_raises_semantic_search_error(self, tmp_path: Path) -> None:
         with pytest.raises(SemanticSearchError):
             search_directory(tmp_path / "nonexistent", query="test")
+
+
+class TestEmbeddingCacheAndKeepAlive:
+    """Tests for in-memory embedding cache and keep_alive forwarding."""
+
+    def test_repeat_search_uses_cache_and_only_embeds_query(
+        self, tmp_path: Path
+    ) -> None:
+        (tmp_path / "alpha.py").write_text("", encoding="utf-8")
+        (tmp_path / "beta.py").write_text("", encoding="utf-8")
+
+        mock_client = MagicMock()
+        mock_client.embed.side_effect = [
+            [
+                [1.0, 0.0],  # query "alpha"
+                [0.9, 0.1],  # alpha py
+                [0.1, 0.9],  # beta py
+            ],
+            [
+                [0.0, 1.0],  # query "beta" only
+            ],
+        ]
+
+        first_results = search_directory(
+            tmp_path, query="alpha", top_k=2, model="all-minilm", client=mock_client
+        )
+        second_results = search_directory(
+            tmp_path, query="beta", top_k=2, model="all-minilm", client=mock_client
+        )
+
+        assert mock_client.embed.call_count == 2
+        assert mock_client.embed.call_args_list[0].kwargs == {
+            "model": "all-minilm",
+            "texts": ["alpha", "alpha py", "beta py"],
+        }
+        assert mock_client.embed.call_args_list[1].kwargs == {
+            "model": "all-minilm",
+            "texts": ["beta"],
+        }
+        assert first_results[0]["name"] == "alpha.py"
+        assert second_results[0]["name"] == "beta.py"
+
+    def test_clear_embedding_cache_resets_cached_entries(
+        self, tmp_path: Path
+    ) -> None:
+        (tmp_path / "alpha.py").write_text("", encoding="utf-8")
+        (tmp_path / "beta.py").write_text("", encoding="utf-8")
+
+        mock_client = MagicMock()
+        mock_client.embed.side_effect = [
+            [[1.0, 0.0], [0.9, 0.1], [0.1, 0.9]],
+            [[0.0, 1.0], [0.9, 0.1], [0.1, 0.9]],
+        ]
+
+        search_directory(tmp_path, query="alpha", model="all-minilm", client=mock_client)
+        clear_embedding_cache()
+        search_directory(tmp_path, query="beta", model="all-minilm", client=mock_client)
+
+        assert mock_client.embed.call_args_list[1].kwargs["texts"] == [
+            "beta",
+            "alpha py",
+            "beta py",
+        ]
+
+    def test_deduplicates_normalized_names_and_embeds_only_uncached_entries(
+        self, tmp_path: Path
+    ) -> None:
+        (tmp_path / "foo-bar.py").write_text("", encoding="utf-8")
+        (tmp_path / "foo_bar.py").write_text("", encoding="utf-8")
+
+        mock_client = MagicMock()
+        mock_client.embed.side_effect = [
+            [[1.0, 0.0], [0.8, 0.6]],  # "foo bar py" embedded once
+            [[0.0, 1.0], [0.1, 0.9]],  # only "gamma py" + query on second call
+        ]
+
+        search_directory(tmp_path, query="foo", model="all-minilm", client=mock_client)
+        assert mock_client.embed.call_args_list[0].kwargs["texts"] == [
+            "foo",
+            "foo bar py",
+        ]
+
+        (tmp_path / "gamma.py").write_text("", encoding="utf-8")
+        search_directory(tmp_path, query="gamma", model="all-minilm", client=mock_client)
+        assert mock_client.embed.call_args_list[1].kwargs["texts"] == [
+            "gamma",
+            "gamma py",
+        ]
+
+    def test_passes_keep_alive_30m_when_client_supports_it(
+        self, tmp_path: Path
+    ) -> None:
+        (tmp_path / "alpha.py").write_text("", encoding="utf-8")
+        calls: list[dict[str, object]] = []
+
+        class KeepAliveClient:
+            def embed(
+                self, model: str, texts: list[str], keep_alive: str | None = None
+            ) -> list[list[float]]:
+                calls.append(
+                    {"model": model, "texts": texts, "keep_alive": keep_alive}
+                )
+                return [[1.0, 0.0] for _ in texts]
+
+        search_directory(
+            tmp_path, query="alpha", model="all-minilm", client=KeepAliveClient()
+        )
+        assert calls == [
+            {
+                "model": "all-minilm",
+                "texts": ["alpha", "alpha py"],
+                "keep_alive": "30m",
+            }
+        ]
+
+    def test_works_with_custom_client_without_keep_alive_parameter(
+        self, tmp_path: Path
+    ) -> None:
+        (tmp_path / "alpha.py").write_text("", encoding="utf-8")
+        calls: list[dict[str, object]] = []
+
+        class LegacyClient:
+            def embed(self, model: str, texts: list[str]) -> list[list[float]]:
+                calls.append({"model": model, "texts": texts})
+                return [[1.0, 0.0] for _ in texts]
+
+        results = search_directory(
+            tmp_path, query="alpha", model="all-minilm", client=LegacyClient()
+        )
+        assert len(results) == 1
+        assert calls == [{"model": "all-minilm", "texts": ["alpha", "alpha py"]}]
 
 
 class TestFormatResultsMarkdown:

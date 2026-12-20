@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import math
 import os
 import re
@@ -12,6 +13,31 @@ from src.ollama_client import OllamaClient
 
 _EXACT_TOKEN_BOOST = 0.15
 _SUBSTRING_BOOST = 0.08
+_EMBED_KEEP_ALIVE = "30m"
+
+# Cache entry embeddings per (model, normalized_name) across repeat directory searches.
+_EMBEDDING_CACHE: dict[tuple[str, str], list[float]] = {}
+
+
+def clear_embedding_cache() -> None:
+    """Clears all cached entry embeddings from memory."""
+    _EMBEDDING_CACHE.clear()
+
+
+def _supports_keep_alive(embed_fn: Any) -> bool:
+    """Returns True if embed_fn explicitly declares a keep_alive parameter."""
+    try:
+        sig = inspect.signature(embed_fn)
+    except (TypeError, ValueError):
+        return False
+    return "keep_alive" in sig.parameters
+
+
+def _embed_texts(client: Any, model: str, texts: list[str]) -> list[list[float]]:
+    """Calls client.embed with keep_alive='30m' when supported by the client."""
+    if _supports_keep_alive(client.embed):
+        return client.embed(model=model, texts=texts, keep_alive=_EMBED_KEEP_ALIVE)
+    return client.embed(model=model, texts=texts)
 
 
 class SemanticSearchError(Exception):
@@ -143,17 +169,29 @@ def search_directory(
     normalized_names = [normalize_entry_name(entry["name"]) for entry in entries]
     norm_query = normalize_entry_name(query)
 
-    ollama_client = client if client is not None else OllamaClient()
-    embeddings = ollama_client.embed(model=model, texts=[query] + normalized_names)
+    uncached_names: list[str] = []
+    seen_uncached: set[str] = set()
+    for norm_name in normalized_names:
+        if (model, norm_name) not in _EMBEDDING_CACHE and norm_name not in seen_uncached:
+            uncached_names.append(norm_name)
+            seen_uncached.add(norm_name)
 
-    if len(embeddings) != len(entries) + 1:
+    texts_to_embed = [query] + uncached_names
+    ollama_client = client if client is not None else OllamaClient()
+    embeddings = _embed_texts(ollama_client, model=model, texts=texts_to_embed)
+
+    if len(embeddings) != len(texts_to_embed):
         raise SemanticSearchError(
-            f"Expected {len(entries) + 1} embeddings from Ollama, got {len(embeddings)}"
+            f"Expected {len(texts_to_embed)} embeddings from Ollama, got {len(embeddings)}"
         )
 
     query_vec = embeddings[0]
+    for norm_name, vec in zip(uncached_names, embeddings[1:]):
+        _EMBEDDING_CACHE[(model, norm_name)] = vec
+
     scored_entries: list[tuple[float, dict[str, Any]]] = []
-    for entry, norm_name, entry_vec in zip(entries, normalized_names, embeddings[1:]):
+    for entry, norm_name in zip(entries, normalized_names):
+        entry_vec = _EMBEDDING_CACHE[(model, norm_name)]
         score = cosine_similarity(query_vec, entry_vec) + _compute_lexical_boost(
             norm_query, norm_name
         )

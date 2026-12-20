@@ -319,6 +319,48 @@ class TestEmbed:
         }
 
     @patch("urllib.request.urlopen")
+    def test_embed_with_keep_alive_includes_keep_alive_in_payload(
+        self, mock_urlopen: MagicMock
+    ) -> None:
+        mock_data = {
+            "model": "all-minilm",
+            "embeddings": [[0.1, 0.2, 0.3]],
+        }
+        mock_urlopen.return_value = _mock_http_response(200, mock_data)
+
+        client = OllamaClient()
+        result = client.embed(model="all-minilm", texts=["hello"], keep_alive="30m")
+
+        assert result == [[0.1, 0.2, 0.3]]
+        req = mock_urlopen.call_args[0][0]
+        sent_body = json.loads(req.data.decode("utf-8"))
+        assert sent_body == {
+            "model": "all-minilm",
+            "input": ["hello"],
+            "keep_alive": "30m",
+        }
+
+    @patch("urllib.request.urlopen")
+    def test_embed_with_empty_or_none_keep_alive_omits_key(
+        self, mock_urlopen: MagicMock
+    ) -> None:
+        mock_data = {
+            "model": "all-minilm",
+            "embeddings": [[0.1, 0.2, 0.3]],
+        }
+        mock_urlopen.return_value = _mock_http_response(200, mock_data)
+
+        client = OllamaClient()
+        client.embed(model="all-minilm", texts=["hello"], keep_alive=None)
+        req_none = mock_urlopen.call_args[0][0]
+        assert "keep_alive" not in json.loads(req_none.data.decode("utf-8"))
+
+        mock_urlopen.return_value = _mock_http_response(200, mock_data)
+        client.embed(model="all-minilm", texts=["hello"], keep_alive="")
+        req_empty = mock_urlopen.call_args[0][0]
+        assert "keep_alive" not in json.loads(req_empty.data.decode("utf-8"))
+
+    @patch("urllib.request.urlopen")
     def test_embed_empty_texts_returns_empty_without_http_call(
         self, mock_urlopen: MagicMock
     ) -> None:

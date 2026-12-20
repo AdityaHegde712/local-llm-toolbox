@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: Task 20 (Semantic Search Speedup — Embedding Cache & `keep_alive`)
+- Active Task: Task 21 (EXE Icon Extractor Engine & CLI/Bridge Parity)
 - Total Tasks: 22
-- Completed Tasks: 19/22
+- Completed Tasks: 20/22
 
 ---
 
@@ -314,17 +314,17 @@
 ---
 
 ### Task 20: Semantic Search Speedup — Embedding Cache & `keep_alive` (`src/ollama_client.py`, `src/semantic_search.py`)
-- **Status**: `[ ]`
+- **Status**: `[x]`
 - **Owner**: `developer` (`backend-engineering`)
 - **Files**: `src/ollama_client.py`, `src/semantic_search.py`, `tests/test_ollama_client.py`, `tests/test_semantic_search.py`
 - **Acceptance Criteria**:
-  1. `OllamaClient.embed(..., keep_alive: Optional[str] = None)` includes `"keep_alive": keep_alive` in `/api/embed` payload when provided.
-  2. `src/semantic_search.py` caches entry embeddings per `(model, normalized_name)` in memory (with `clear_embedding_cache()` helper for tests) so repeat searches only embed uncached entries + the query.
-  3. `search_directory()` passes `keep_alive="30m"` so `all-minilm` stays loaded between searches.
-  4. Strict TDD: Unit tests verify cache hit avoids re-embedding entries and `keep_alive` is forwarded.
+  1. `OllamaClient.embed(..., keep_alive: Optional[str] = None)` includes `"keep_alive": keep_alive` in `/api/embed` payload when provided. [x]
+  2. `src/semantic_search.py` caches entry embeddings per `(model, normalized_name)` in memory (with `clear_embedding_cache()` helper for tests) so repeat searches only embed uncached entries + the query. [x]
+  3. `search_directory()` passes `keep_alive="30m"` so `all-minilm` stays loaded between searches. [x]
+  4. Strict TDD: Unit tests verify cache hit avoids re-embedding entries and `keep_alive` is forwarded. [x]
 - **Quality Gates**:
-  - TDD Red-Green-Refactor: `[ ]`
-  - Working-Run Verification: `[ ]`
+  - TDD Red-Green-Refactor: `[x]`
+  - Working-Run Verification: `[x]` (7 new tests + 179 existing = 186/186 overall suite passing)
 
 ---
 

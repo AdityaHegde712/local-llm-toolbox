@@ -244,12 +244,18 @@ class OllamaClient:
         response_json = self._post_json("/api/generate", payload)
         return str(response_json.get("response", ""))
 
-    def embed(self, model: str, texts: list[str]) -> list[list[float]]:
+    def embed(
+        self,
+        model: str,
+        texts: list[str],
+        keep_alive: str | None = None,
+    ) -> list[list[float]]:
         """Generates embedding vectors for a list of texts via Ollama /api/embed.
 
         Args:
             model: The embedding model name (e.g. 'all-minilm').
             texts: List of text strings to embed.
+            keep_alive: Optional Ollama keep_alive duration (e.g. '30m').
 
         Returns:
             List of embedding vectors (each a list of floats). Returns [] if texts is empty.
@@ -269,6 +275,8 @@ class OllamaClient:
             "model": model,
             "input": texts,
         }
+        if keep_alive:
+            payload["keep_alive"] = keep_alive
         response_json = self._post_json("/api/embed", payload)
         raw_embeddings = response_json.get("embeddings")
 

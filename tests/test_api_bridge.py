@@ -778,6 +778,19 @@ def test_run_script_tool_exe_icon_extractor_passes_exe_path_and_min_size(
     )
 
 
+def test_frontend_html_contains_exe_icon_extractor_ui_and_bridge_calls() -> None:
+    """Verify src/web/index.html exposes EXE icon extractor UI and bridge calls."""
+    html_path = Path(__file__).resolve().parent.parent / "src" / "web" / "index.html"
+    content = html_path.read_text(encoding="utf-8")
+
+    assert 'id="scriptExeSection"' in content
+    assert 'id="scriptExeInput"' in content
+    assert 'id="browseExeBtn"' in content
+    assert 'id="scriptMinSizeSelect"' in content
+    assert "pick_file" in content
+    assert "exe_icon_extractor" in content
+
+
 
 
 

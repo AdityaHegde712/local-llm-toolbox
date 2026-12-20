@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: Task 22 (Frontend Scripts Tab EXE Icon Extractor UI)
+- Active Task: All tasks complete (Task 22 completed)
 - Total Tasks: 22
-- Completed Tasks: 21/22
+- Completed Tasks: 22/22
 
 ---
 
@@ -345,11 +345,11 @@
 ---
 
 ### Task 22: Frontend Scripts Tab EXE Icon Extractor UI (`src/web/index.html`, `tests/test_api_bridge.py`)
-- **Status**: `[ ]`
+- **Status**: `[x]`
 - **Owner**: `developer` (`frontend-engineering`)
 - **Files**: `src/web/index.html`, `tests/test_api_bridge.py`
 - **Acceptance Criteria**:
-  1. Add `#scriptExeSection` (shown when `input_mode === "exe_file"`) with `#scriptExeInput`, `#browseExeBtn` (`api.pick_file(...)`), and `#scriptMinSizeSelect` (`100`, `128`, `0` for All sizes).
-  2. Update `initMockApi()` and add HTML test in `tests/test_api_bridge.py`.
+  1. Add `#scriptExeSection` (shown when `input_mode === "exe_file"`) with `#scriptExeInput`, `#browseExeBtn` (`api.pick_file(...)`), and `#scriptMinSizeSelect` (`100`, `128`, `0` for All sizes). [x]
+  2. Update `initMockApi()` and add HTML test in `tests/test_api_bridge.py`. [x]
 - **Quality Gates**:
-  - Working-Run Verification: `[ ]`
+  - Working-Run Verification: `[x]` (1 new test + 204 existing = 205/205 overall suite passing)

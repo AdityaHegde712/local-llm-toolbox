@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: Task 21 (EXE Icon Extractor Engine & CLI/Bridge Parity)
+- Active Task: Task 22 (Frontend Scripts Tab EXE Icon Extractor UI)
 - Total Tasks: 22
-- Completed Tasks: 20/22
+- Completed Tasks: 21/22
 
 ---
 
@@ -329,18 +329,18 @@
 ---
 
 ### Task 21: EXE Icon Extractor Engine & CLI/Bridge Parity (`src/icon_extractor.py`, `src/script_runner.py`, `src/api_bridge.py`, `src/cli.py`)
-- **Status**: `[ ]`
+- **Status**: `[x]`
 - **Owner**: `developer` (`backend-engineering`)
 - **Files**: `src/icon_extractor.py`, `src/script_runner.py`, `src/api_bridge.py`, `src/cli.py`, `tests/test_icon_extractor.py`, `tests/test_script_runner.py`, `tests/test_api_bridge.py`, `tests/test_cli.py`
 - **Acceptance Criteria**:
-  1. `src/icon_extractor.py` parses `RT_GROUP_ICON` and `RT_ICON` via `pefile`, writing `.ico` files to `<exe_parent>/<exe_stem>_icon/` for sizes `>= min_size` (default `100`, with fallback to largest available icon if none meet `min_size`, plus a combined multi-size `_all.ico`).
-  2. Register `exe_icon_extractor` in `src/script_runner.py` (`input_mode: "exe_file"`).
-  3. Add `ApiBridge.pick_file(file_types)` and extend `run_script_tool` with `exe_path` and `min_size`.
-  4. Add `--exe` and `--min-size` flags to `src/cli.py` for `--script exe_icon_extractor`.
-  5. Strict TDD: Unit tests cover PE icon parsing, output directory naming, `min_size` filtering & fallback, bridge, and CLI.
+  1. `src/icon_extractor.py` parses `RT_GROUP_ICON` and `RT_ICON` via `pefile`, writing `.ico` files to `<exe_parent>/<exe_stem>_icon/` for sizes `>= min_size` (default `100`, with fallback to largest available icon if none meet `min_size`, plus a combined multi-size `_all.ico`). [x]
+  2. Register `exe_icon_extractor` in `src/script_runner.py` (`input_mode: "exe_file"`). [x]
+  3. Add `ApiBridge.pick_file(file_types)` and extend `run_script_tool` with `exe_path` and `min_size`. [x]
+  4. Add `--exe` and `--min-size` flags to `src/cli.py` for `--script exe_icon_extractor`. [x]
+  5. Strict TDD: Unit tests cover PE icon parsing, output directory naming, `min_size` filtering & fallback, bridge, and CLI. [x]
 - **Quality Gates**:
-  - TDD Red-Green-Refactor: `[ ]`
-  - Working-Run Verification: `[ ]`
+  - TDD Red-Green-Refactor: `[x]`
+  - Working-Run Verification: `[x]` (18 new tests + 186 existing = 204/204 overall suite passing)
 
 ---
 

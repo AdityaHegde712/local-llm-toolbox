@@ -135,6 +135,20 @@ def build_parser() -> argparse.ArgumentParser:
         default=3,
         help="Maximum number of results for --script semantic_search (default: 3).",
     )
+    parser.add_argument(
+        "--exe",
+        dest="exe",
+        type=str,
+        default=None,
+        help="Path to Windows .exe file for --script exe_icon_extractor.",
+    )
+    parser.add_argument(
+        "--min-size",
+        dest="min_size",
+        type=int,
+        default=100,
+        help="Minimum icon width/height threshold in pixels (default: 100).",
+    )
     return parser
 
 
@@ -297,8 +311,10 @@ def handle_run_script(
     directory: Optional[str] = None,
     query: Optional[str] = None,
     top_k: int = 3,
+    exe_path: Optional[str] = None,
+    min_size: int = 100,
 ) -> int:
-    """Execute a local script tool against a file path or directory search query.
+    """Execute a local script tool against a file path, directory search, or .exe file.
 
     Args:
         tool_id: Registered script tool ID.
@@ -306,11 +322,14 @@ def handle_run_script(
         directory: Target directory path (for semantic_search).
         query: Search query string (for semantic_search).
         top_k: Maximum number of matches to return (for semantic_search).
+        exe_path: Path to Windows .exe file (for exe_icon_extractor).
+        min_size: Minimum icon dimension threshold (for exe_icon_extractor).
 
     Returns:
         0 on success, 1 on validation or execution error.
     """
-    if tool_id.strip().lower() == "semantic_search":
+    normalized_id = tool_id.strip().lower()
+    if normalized_id == "semantic_search":
         if not directory or not directory.strip():
             sys.stderr.write("Error: --dir is required when running --script semantic_search.\n")
             return 1
@@ -323,6 +342,24 @@ def handle_run_script(
                 directory=directory,
                 query=query,
                 top_k=top_k,
+            )
+        except ScriptToolError as exc:
+            sys.stderr.write(f"Error: {exc}\n")
+            return 1
+        print(output)
+        return 0
+
+    if normalized_id == "exe_icon_extractor":
+        if not exe_path or not exe_path.strip():
+            sys.stderr.write(
+                "Error: --exe is required when running --script exe_icon_extractor.\n"
+            )
+            return 1
+        try:
+            output = script_runner.run_tool(
+                tool_id=tool_id,
+                exe_path=exe_path,
+                min_size=min_size,
             )
         except ScriptToolError as exc:
             sys.stderr.write(f"Error: {exc}\n")
@@ -386,6 +423,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             directory=args.directory,
             query=args.query,
             top_k=args.top_k,
+            exe_path=args.exe,
+            min_size=args.min_size,
         )
 
     if args.add_task:

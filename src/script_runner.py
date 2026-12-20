@@ -12,6 +12,11 @@ import tempfile
 from pathlib import Path
 from typing import Optional, Union
 
+from src.icon_extractor import (
+    IconExtractorError,
+    extract_exe_icons,
+    format_icon_results_markdown,
+)
 from src.ollama_client import OllamaError
 from src.semantic_search import (
     SemanticSearchError,
@@ -41,6 +46,13 @@ TOOL_REGISTRY: list[dict[str, str]] = [
         "description": "Rank directory contents (ls -a) by semantic similarity to a short query.",
         "accept": "",
         "input_mode": "directory_search",
+    },
+    {
+        "id": "exe_icon_extractor",
+        "name": "EXE Icon Extractor",
+        "description": "Extract .ico icon files from a Windows .exe into <exe_dir>/<exe_name>_icon/.",
+        "accept": ".exe",
+        "input_mode": "exe_file",
     },
 ]
 
@@ -142,6 +154,8 @@ def run_tool(
     query: str = "",
     top_k: int = 3,
     model: str = "all-minilm",
+    exe_path: str = "",
+    min_size: int = 100,
 ) -> str:
     """Dispatch a registered script tool by ID."""
     normalized_id = tool_id.strip().lower()
@@ -166,5 +180,11 @@ def run_tool(
             query=query,
             results=results,
         )
+    if normalized_id == "exe_icon_extractor":
+        try:
+            result = extract_exe_icons(exe_path, min_size=min_size)
+        except IconExtractorError as exc:
+            raise ScriptToolError(str(exc)) from exc
+        return format_icon_results_markdown(result)
 
     raise ScriptToolError(f"Unknown tool: {tool_id}")

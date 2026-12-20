@@ -677,5 +677,107 @@ def test_frontend_html_contains_semantic_search_ui_and_bridge_calls() -> None:
     assert "semantic_search" in content
 
 
+def test_pick_file_success_with_file_types(api_bridge: ApiBridge) -> None:
+    """Verify pick_file returns selected file path using FileDialog.OPEN and file_types."""
+    mock_window = MagicMock()
+    mock_window.create_file_dialog.return_value = ("C:/Apps/MyApp.exe",)
+
+    with patch("src.api_bridge.webview") as mock_webview:
+        mock_webview.active_window.return_value = mock_window
+        mock_webview.FileDialog.OPEN = 10
+
+        result = api_bridge.pick_file(file_types=["Executable Files (*.exe)"])
+
+    assert result == {
+        "success": True,
+        "path": "C:/Apps/MyApp.exe",
+        "error": None,
+    }
+    mock_window.create_file_dialog.assert_called_once_with(
+        10, file_types=("Executable Files (*.exe)",)
+    )
+
+
+def test_pick_file_cancelled(api_bridge: ApiBridge) -> None:
+    """Verify pick_file returns cancellation error when dialog returns None."""
+    mock_window = MagicMock()
+    mock_window.create_file_dialog.return_value = None
+
+    with patch("src.api_bridge.webview") as mock_webview:
+        mock_webview.active_window.return_value = mock_window
+        mock_webview.FileDialog.OPEN = 10
+
+        result = api_bridge.pick_file()
+
+    assert result == {
+        "success": False,
+        "path": "",
+        "error": "Selection cancelled.",
+    }
+
+
+def test_pick_file_no_active_window(api_bridge: ApiBridge) -> None:
+    """Verify pick_file returns error when no active pywebview window exists."""
+    with patch("src.api_bridge.webview") as mock_webview:
+        mock_webview.active_window.return_value = None
+
+        result = api_bridge.pick_file()
+
+    assert result == {
+        "success": False,
+        "path": "",
+        "error": "No active window available.",
+    }
+
+
+def test_pick_file_fallback_open_dialog_constant(api_bridge: ApiBridge) -> None:
+    """Verify pick_file falls back to webview.OPEN_DIALOG if FileDialog is absent."""
+    mock_window = MagicMock()
+    mock_window.create_file_dialog.return_value = ("/tmp/app.exe",)
+
+    fake_webview = MagicMock(spec=["active_window", "OPEN_DIALOG"])
+    fake_webview.active_window.return_value = mock_window
+    fake_webview.OPEN_DIALOG = 10
+
+    with patch("src.api_bridge.webview", fake_webview):
+        result = api_bridge.pick_file()
+
+    assert result == {
+        "success": True,
+        "path": "/tmp/app.exe",
+        "error": None,
+    }
+    mock_window.create_file_dialog.assert_called_once_with(10)
+
+
+def test_run_script_tool_exe_icon_extractor_passes_exe_path_and_min_size(
+    api_bridge: ApiBridge,
+) -> None:
+    """Verify run_script_tool forwards exe_path and min_size to script_runner.run_tool."""
+    with patch(
+        "src.api_bridge.script_runner.run_tool",
+        return_value="### Extracted Icons\n",
+    ) as mock_run:
+        result = api_bridge.run_script_tool(
+            tool_id="exe_icon_extractor",
+            exe_path="C:/Apps/MyApp.exe",
+            min_size=128,
+        )
+
+    assert result == {
+        "success": True,
+        "output": "### Extracted Icons\n",
+        "error": None,
+    }
+    mock_run.assert_called_once_with(
+        tool_id="exe_icon_extractor",
+        file_base64="",
+        filename="",
+        exe_path="C:/Apps/MyApp.exe",
+        min_size=128,
+    )
+
+
+
 
 

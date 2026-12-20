@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from src.icon_extractor import IconExtractorError
 from src.ollama_client import OllamaError
 from src.script_runner import (
     TOOL_REGISTRY,
@@ -262,3 +263,52 @@ def test_run_tool_semantic_search_wraps_ollama_error() -> None:
     ):
         with pytest.raises(ScriptToolError, match="Connection refused"):
             run_tool("semantic_search", directory="/tmp", query="test")
+
+
+def test_list_tools_includes_exe_icon_extractor() -> None:
+    """list_tools returns exe_icon_extractor metadata with exe_file input_mode."""
+    tools = list_tools()
+    expected = {
+        "id": "exe_icon_extractor",
+        "name": "EXE Icon Extractor",
+        "description": "Extract .ico icon files from a Windows .exe into <exe_dir>/<exe_name>_icon/.",
+        "accept": ".exe",
+        "input_mode": "exe_file",
+    }
+    assert expected in tools
+    assert any(t["id"] == "exe_icon_extractor" for t in TOOL_REGISTRY)
+
+
+def test_run_tool_exe_icon_extractor_success(tmp_path: Path) -> None:
+    """run_tool dispatches exe_icon_extractor and formats results as Markdown."""
+    fake_result = {
+        "exe_path": str(tmp_path / "App.exe"),
+        "output_dir": str(tmp_path / "App_icon"),
+        "extracted_files": [str(tmp_path / "App_icon" / "App_g1_all.ico")],
+        "total_variants": 1,
+        "used_fallback": False,
+    }
+    with (
+        patch("src.script_runner.extract_exe_icons", return_value=fake_result) as mock_extract,
+        patch("src.script_runner.format_icon_results_markdown", return_value="### Extracted Icons\n") as mock_fmt,
+    ):
+        output = run_tool(
+            "EXE_ICON_EXTRACTOR",
+            exe_path=str(tmp_path / "App.exe"),
+            min_size=128,
+        )
+
+    assert output == "### Extracted Icons\n"
+    mock_extract.assert_called_once_with(str(tmp_path / "App.exe"), min_size=128)
+    mock_fmt.assert_called_once_with(fake_result)
+
+
+def test_run_tool_exe_icon_extractor_wraps_error() -> None:
+    """run_tool catches IconExtractorError and raises ScriptToolError."""
+    with patch(
+        "src.script_runner.extract_exe_icons",
+        side_effect=IconExtractorError("No icon resources found in executable."),
+    ):
+        with pytest.raises(ScriptToolError, match="No icon resources found in executable."):
+            run_tool("exe_icon_extractor", exe_path="C:/missing.exe")
+

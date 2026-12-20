@@ -821,3 +821,86 @@ class TestScriptCLI:
         captured = capsys.readouterr()
         assert "Directory does not exist" in captured.err
 
+    def test_run_script_exe_icon_extractor_success(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """--script exe_icon_extractor --exe ... --min-size ... prints Markdown and exits 0."""
+        exe_file = tmp_path / "MyApp.exe"
+        exe_file.write_bytes(b"MZ")
+
+        with patch(
+            "src.cli.script_runner.run_tool",
+            return_value="### Extracted Icons\n- `MyApp_g1_all.ico`",
+        ) as mock_run:
+            exit_code = main([
+                "--script", "exe_icon_extractor",
+                "--exe", str(exe_file),
+                "--min-size", "128",
+            ])
+
+        assert exit_code == 0
+        captured = capsys.readouterr()
+        assert "### Extracted Icons" in captured.out
+        mock_run.assert_called_once_with(
+            tool_id="exe_icon_extractor",
+            exe_path=str(exe_file),
+            min_size=128,
+        )
+
+    def test_run_script_exe_icon_extractor_default_min_size(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """--script exe_icon_extractor defaults --min-size to 100."""
+        exe_file = tmp_path / "MyApp.exe"
+        exe_file.write_bytes(b"MZ")
+
+        with patch("src.cli.script_runner.run_tool", return_value="ok") as mock_run:
+            exit_code = main([
+                "--script", "exe_icon_extractor",
+                "--exe", str(exe_file),
+            ])
+
+        assert exit_code == 0
+        mock_run.assert_called_once_with(
+            tool_id="exe_icon_extractor",
+            exe_path=str(exe_file),
+            min_size=100,
+        )
+
+    def test_run_script_exe_icon_extractor_missing_exe_exits_1(
+        self,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """--script exe_icon_extractor without --exe prints error to stderr and exits 1."""
+        exit_code = main(["--script", "exe_icon_extractor"])
+        assert exit_code == 1
+
+        captured = capsys.readouterr()
+        assert "--exe" in captured.err
+
+    def test_run_script_exe_icon_extractor_tool_error_exits_1(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """ScriptToolError during exe_icon_extractor prints error to stderr and exits 1."""
+        exe_file = tmp_path / "Bad.exe"
+        exe_file.write_bytes(b"MZ")
+
+        with patch(
+            "src.cli.script_runner.run_tool",
+            side_effect=ScriptToolError("No icon resources found in executable."),
+        ):
+            exit_code = main([
+                "--script", "exe_icon_extractor",
+                "--exe", str(exe_file),
+            ])
+
+        assert exit_code == 1
+        captured = capsys.readouterr()
+        assert "No icon resources found in executable." in captured.err
+
+

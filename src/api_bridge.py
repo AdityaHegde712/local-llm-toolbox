@@ -317,6 +317,60 @@ class ApiBridge:
             "error": None,
         }
 
+    def pick_file(self, file_types: Optional[List[str]] = None) -> Dict[str, Any]:
+        """Open a native file selection dialog and return the chosen file path.
+
+        Args:
+            file_types: Optional list of file filter strings for the dialog.
+
+        Returns:
+            Dictionary with 'success' (bool), 'path' (str), and 'error' (str or None).
+        """
+        window = webview.active_window()
+        if window is None:
+            return {
+                "success": False,
+                "path": "",
+                "error": "No active window available.",
+            }
+
+        file_dialog_cls = getattr(webview, "FileDialog", None)
+        open_dialog = (
+            getattr(file_dialog_cls, "OPEN", None)
+            if file_dialog_cls is not None
+            else None
+        )
+        if open_dialog is None:
+            open_dialog = getattr(webview, "OPEN_DIALOG", None)
+
+        try:
+            if file_types:
+                selected = window.create_file_dialog(
+                    open_dialog, file_types=tuple(file_types)
+                )
+            else:
+                selected = window.create_file_dialog(open_dialog)
+        except Exception as exc:
+            logger.warning("Failed to open file picker: %s", exc)
+            return {
+                "success": False,
+                "path": "",
+                "error": str(exc),
+            }
+
+        if not selected:
+            return {
+                "success": False,
+                "path": "",
+                "error": "Selection cancelled.",
+            }
+
+        return {
+            "success": True,
+            "path": str(selected[0]),
+            "error": None,
+        }
+
     def run_script_tool(
         self,
         tool_id: str,
@@ -325,8 +379,10 @@ class ApiBridge:
         directory: str = "",
         query: str = "",
         top_k: int = 3,
+        exe_path: str = "",
+        min_size: int = 100,
     ) -> Dict[str, Any]:
-        """Execute a registered local script tool with file or directory-search inputs.
+        """Execute a registered local script tool with file, directory, or exe inputs.
 
         Args:
             tool_id: Identifier of the registered script tool.
@@ -335,18 +391,21 @@ class ApiBridge:
             directory: Target directory path for directory-search tools.
             query: Search query string for directory-search tools.
             top_k: Maximum number of results to return for directory-search tools.
+            exe_path: Path to Windows .exe file for exe_icon_extractor.
+            min_size: Minimum icon dimension threshold for exe_icon_extractor.
 
         Returns:
             Dictionary with 'success' (bool), 'output' (str), and 'error' (str or None).
         """
         try:
+            normalized_id = tool_id.strip().lower()
             run_kwargs: Dict[str, Any] = {
                 "tool_id": tool_id,
                 "file_base64": file_base64,
                 "filename": filename,
             }
             if (
-                tool_id.strip().lower() == "semantic_search"
+                normalized_id == "semantic_search"
                 or directory
                 or query
                 or top_k != 3
@@ -354,6 +413,14 @@ class ApiBridge:
                 run_kwargs["directory"] = directory
                 run_kwargs["query"] = query
                 run_kwargs["top_k"] = top_k
+
+            if (
+                normalized_id == "exe_icon_extractor"
+                or exe_path
+                or min_size != 100
+            ):
+                run_kwargs["exe_path"] = exe_path
+                run_kwargs["min_size"] = min_size
 
             output = script_runner.run_tool(**run_kwargs)
             return {

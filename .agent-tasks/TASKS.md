@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: None (All Tasks Completed)
-- Total Tasks: 18
-- Completed Tasks: 18/18
+- Active Task: Task 20 (Semantic Search Speedup — Embedding Cache & `keep_alive`)
+- Total Tasks: 22
+- Completed Tasks: 19/22
 
 ---
 
@@ -295,3 +295,61 @@
 - **Quality Gates**:
   - TDD Red-Green-Refactor: `[x]`
   - Working-Run Verification: `[x]` (1/1 new test passing, 122/122 overall suite passing)
+
+---
+
+### Task 19: Auto-Start Ollama App on Startup (`src/app.py`, `tests/test_launcher.py`)
+- **Status**: `[x]`
+- **Owner**: `developer` (`backend-engineering`)
+- **Files**: `src/app.py`, `tests/test_launcher.py`
+- **Acceptance Criteria**:
+  1. `resolve_ollama_app_path() -> Optional[Path]` resolves `OLLAMA_APP_PATH` env var -> `%LOCALAPPDATA%\Programs\Ollama\ollama app.exe` -> `shutil.which("ollama")`. [x]
+  2. `ensure_ollama_running(client=None, timeout_seconds=4.0) -> bool` checks if Ollama is reachable; if not, launches `ollama app.exe` detached (`DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP`) and polls `/api/tags` briefly until ready or timeout expires. Never crashes startup if Ollama exe is missing. [x]
+  3. `main()` invokes `ensure_ollama_running()` before `webview.start()` (skipped on `--headless`). [x]
+  4. Strict TDD: Unit tests cover already-running short-circuit, detached launch + poll, and missing-exe graceful fallback. [x]
+- **Quality Gates**:
+  - TDD Red-Green-Refactor: `[x]`
+  - Working-Run Verification: `[x]` (18/18 launcher tests passing, 179/179 overall suite passing)
+
+---
+
+### Task 20: Semantic Search Speedup — Embedding Cache & `keep_alive` (`src/ollama_client.py`, `src/semantic_search.py`)
+- **Status**: `[ ]`
+- **Owner**: `developer` (`backend-engineering`)
+- **Files**: `src/ollama_client.py`, `src/semantic_search.py`, `tests/test_ollama_client.py`, `tests/test_semantic_search.py`
+- **Acceptance Criteria**:
+  1. `OllamaClient.embed(..., keep_alive: Optional[str] = None)` includes `"keep_alive": keep_alive` in `/api/embed` payload when provided.
+  2. `src/semantic_search.py` caches entry embeddings per `(model, normalized_name)` in memory (with `clear_embedding_cache()` helper for tests) so repeat searches only embed uncached entries + the query.
+  3. `search_directory()` passes `keep_alive="30m"` so `all-minilm` stays loaded between searches.
+  4. Strict TDD: Unit tests verify cache hit avoids re-embedding entries and `keep_alive` is forwarded.
+- **Quality Gates**:
+  - TDD Red-Green-Refactor: `[ ]`
+  - Working-Run Verification: `[ ]`
+
+---
+
+### Task 21: EXE Icon Extractor Engine & CLI/Bridge Parity (`src/icon_extractor.py`, `src/script_runner.py`, `src/api_bridge.py`, `src/cli.py`)
+- **Status**: `[ ]`
+- **Owner**: `developer` (`backend-engineering`)
+- **Files**: `src/icon_extractor.py`, `src/script_runner.py`, `src/api_bridge.py`, `src/cli.py`, `tests/test_icon_extractor.py`, `tests/test_script_runner.py`, `tests/test_api_bridge.py`, `tests/test_cli.py`
+- **Acceptance Criteria**:
+  1. `src/icon_extractor.py` parses `RT_GROUP_ICON` and `RT_ICON` via `pefile`, writing `.ico` files to `<exe_parent>/<exe_stem>_icon/` for sizes `>= min_size` (default `100`, with fallback to largest available icon if none meet `min_size`, plus a combined multi-size `_all.ico`).
+  2. Register `exe_icon_extractor` in `src/script_runner.py` (`input_mode: "exe_file"`).
+  3. Add `ApiBridge.pick_file(file_types)` and extend `run_script_tool` with `exe_path` and `min_size`.
+  4. Add `--exe` and `--min-size` flags to `src/cli.py` for `--script exe_icon_extractor`.
+  5. Strict TDD: Unit tests cover PE icon parsing, output directory naming, `min_size` filtering & fallback, bridge, and CLI.
+- **Quality Gates**:
+  - TDD Red-Green-Refactor: `[ ]`
+  - Working-Run Verification: `[ ]`
+
+---
+
+### Task 22: Frontend Scripts Tab EXE Icon Extractor UI (`src/web/index.html`, `tests/test_api_bridge.py`)
+- **Status**: `[ ]`
+- **Owner**: `developer` (`frontend-engineering`)
+- **Files**: `src/web/index.html`, `tests/test_api_bridge.py`
+- **Acceptance Criteria**:
+  1. Add `#scriptExeSection` (shown when `input_mode === "exe_file"`) with `#scriptExeInput`, `#browseExeBtn` (`api.pick_file(...)`), and `#scriptMinSizeSelect` (`100`, `128`, `0` for All sizes).
+  2. Update `initMockApi()` and add HTML test in `tests/test_api_bridge.py`.
+- **Quality Gates**:
+  - Working-Run Verification: `[ ]`

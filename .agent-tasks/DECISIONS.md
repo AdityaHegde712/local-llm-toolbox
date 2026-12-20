@@ -79,3 +79,11 @@
   - Implement `src/semantic_search.py` using `all-minilm` (46 MB) embeddings + pure-Python cosine similarity + identifier-normalized token/substring boost (`camelCase`/`snake_case`/`kebab-case` splitting) to return top-K matches without filename hallucination.
   - Register `semantic_search` in `src/script_runner.py` (`TOOL_REGISTRY`) with `ApiBridge.pick_directory()` native folder dialog and `--dir` / `--query` CLI parity.
 - **Rejected Alternatives**: Tiny generative LLM selecting filenames directly (2/5 — risks filename hallucination, slower, scales poorly on large directories).
+
+## D-011: Auto-Start Ollama, Embedding Cache, and PE EXE Icon Extractor
+- **Status**: Locked
+- **Context**: User requested (1) auto-launching `ollama app.exe` on app startup, (2) faster repeat semantic searches, and (3) an `.exe` icon extractor exporting `.ico` files to `<exe_dir>/<exe_stem>_icon/`.
+- **Decision**:
+  - **Ollama Auto-Start**: In `src/app.py`, check if Ollama is reachable; if not, resolve `ollama app.exe` (`OLLAMA_APP_PATH` -> `%LOCALAPPDATA%\Programs\Ollama\ollama app.exe` -> `PATH`) and launch detached (`DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP`), polling briefly before UI load.
+  - **Semantic Search Speedup**: Cache per-entry embeddings in `src/semantic_search.py` keyed by `(model, normalized_name)` and pass `keep_alive="30m"` to `OllamaClient.embed()`, reducing repeat queries to a single query embedding.
+  - **EXE Icon Extractor**: Implement `src/icon_extractor.py` using installed `pefile` (`RT_GROUP_ICON` / `RT_ICON` parsing), exporting individual `.ico` files (`>= min_size`, default `100px`, with largest-icon fallback) plus a combined multi-size `.ico` into `<exe_parent>/<exe_stem>_icon/`.

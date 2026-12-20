@@ -160,3 +160,189 @@ def test_install_shortcut_ps1_execution(tmp_path):
     created_lnk = tmp_path / "General LLM.lnk"
     assert created_lnk.exists(), f"Shortcut file was not created: {created_lnk}"
     assert created_lnk.stat().st_size > 0
+
+
+def test_resolve_ollama_app_path_env_var(tmp_path, monkeypatch):
+    """Verify resolve_ollama_app_path prioritizes OLLAMA_APP_PATH when it exists."""
+    from src.app import resolve_ollama_app_path
+
+    custom_exe = tmp_path / "custom_ollama.exe"
+    custom_exe.write_text("dummy", encoding="utf-8")
+
+    monkeypatch.setenv("OLLAMA_APP_PATH", str(custom_exe))
+    assert resolve_ollama_app_path() == custom_exe
+
+    # Non-existent env var path should fall through
+    monkeypatch.setenv("OLLAMA_APP_PATH", str(tmp_path / "missing.exe"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "empty_local"))
+    with patch("src.app.shutil.which", return_value=None):
+        assert resolve_ollama_app_path() is None
+
+
+def test_resolve_ollama_app_path_localappdata(tmp_path, monkeypatch):
+    """Verify resolve_ollama_app_path checks %LOCALAPPDATA%/Programs/Ollama/ollama app.exe."""
+    from src.app import resolve_ollama_app_path
+
+    monkeypatch.delenv("OLLAMA_APP_PATH", raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+
+    exe_path = tmp_path / "Programs" / "Ollama" / "ollama app.exe"
+    exe_path.parent.mkdir(parents=True, exist_ok=True)
+    exe_path.write_text("dummy", encoding="utf-8")
+
+    assert resolve_ollama_app_path() == exe_path
+
+
+def test_resolve_ollama_app_path_shutil_which(tmp_path, monkeypatch):
+    """Verify resolve_ollama_app_path falls back to shutil.which('ollama')."""
+    from src.app import resolve_ollama_app_path
+
+    monkeypatch.delenv("OLLAMA_APP_PATH", raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    which_exe = str(tmp_path / "ollama.exe")
+
+    with patch("src.app.shutil.which", return_value=which_exe) as mock_which:
+        result = resolve_ollama_app_path()
+        mock_which.assert_called_once_with("ollama")
+        assert result == Path(which_exe)
+
+
+def test_resolve_ollama_app_path_none_fallback(tmp_path, monkeypatch):
+    """Verify resolve_ollama_app_path returns None when no executable is found."""
+    from src.app import resolve_ollama_app_path
+
+    monkeypatch.delenv("OLLAMA_APP_PATH", raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+
+    with patch("src.app.shutil.which", return_value=None):
+        assert resolve_ollama_app_path() is None
+
+
+def test_ensure_ollama_running_already_online():
+    """Verify ensure_ollama_running returns True immediately without spawning when online."""
+    from src.app import ensure_ollama_running
+
+    mock_client = MagicMock()
+    mock_client.last_error = None
+    mock_client.list_models.return_value = ["llama3.2:latest"]
+
+    with patch("src.app.subprocess.Popen") as mock_popen:
+        result = ensure_ollama_running(client=mock_client)
+
+        assert result is True
+        mock_client.list_models.assert_called_once()
+        mock_popen.assert_not_called()
+
+
+def test_ensure_ollama_running_spawns_and_polls_until_ready(tmp_path):
+    """Verify ensure_ollama_running spawns detached Popen and polls until last_error is None."""
+    from src.app import ensure_ollama_running
+
+    exe_path = tmp_path / "ollama app.exe"
+    mock_client = MagicMock()
+    call_count = 0
+
+    def list_models_side_effect():
+        nonlocal call_count
+        call_count += 1
+        if call_count < 3:
+            mock_client.last_error = "Connection refused"
+            return []
+        mock_client.last_error = None
+        return ["llama3.2:latest"]
+
+    mock_client.list_models.side_effect = list_models_side_effect
+
+    expected_flags = (
+        getattr(subprocess, "DETACHED_PROCESS", 0)
+        | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    )
+
+    with patch("src.app.resolve_ollama_app_path", return_value=exe_path), \
+         patch("src.app.subprocess.Popen") as mock_popen, \
+         patch("src.app.time.sleep") as mock_sleep:
+        result = ensure_ollama_running(
+            client=mock_client,
+            timeout_seconds=2.0,
+            poll_interval=0.1,
+        )
+
+        assert result is True
+        mock_popen.assert_called_once_with(
+            [str(exe_path)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL,
+            creationflags=expected_flags,
+        )
+        assert mock_client.list_models.call_count == 3
+        assert mock_sleep.call_count >= 1
+
+
+def test_ensure_ollama_running_returns_false_when_exe_missing():
+    """Verify ensure_ollama_running returns False gracefully when executable is not found."""
+    from src.app import ensure_ollama_running
+
+    mock_client = MagicMock()
+    mock_client.last_error = "Connection refused"
+    mock_client.list_models.return_value = []
+
+    with patch("src.app.resolve_ollama_app_path", return_value=None), \
+         patch("src.app.subprocess.Popen") as mock_popen:
+        result = ensure_ollama_running(client=mock_client)
+
+        assert result is False
+        mock_popen.assert_not_called()
+
+
+def test_ensure_ollama_running_returns_false_on_timeout(tmp_path):
+    """Verify ensure_ollama_running returns False without raising if timeout expires."""
+    from src.app import ensure_ollama_running
+
+    exe_path = tmp_path / "ollama app.exe"
+    mock_client = MagicMock()
+    mock_client.last_error = "Still starting"
+    mock_client.list_models.return_value = []
+
+    with patch("src.app.resolve_ollama_app_path", return_value=exe_path), \
+         patch("src.app.subprocess.Popen") as mock_popen:
+        result = ensure_ollama_running(
+            client=mock_client,
+            timeout_seconds=0.05,
+            poll_interval=0.01,
+        )
+
+        assert result is False
+        mock_popen.assert_called_once()
+
+
+def test_app_main_calls_ensure_ollama_running(monkeypatch):
+    """Verify main() calls ensure_ollama_running before create_app_window and webview.start."""
+    from src.app import main
+
+    monkeypatch.setattr(sys, "argv", ["src/app.py"])
+
+    with patch("src.app.ensure_ollama_running") as mock_ensure, \
+         patch("src.app.create_app_window") as mock_create_win, \
+         patch("src.app.webview.start") as mock_start:
+        main()
+
+        mock_ensure.assert_called_once()
+        mock_create_win.assert_called_once()
+        mock_start.assert_called_once()
+
+
+def test_app_main_skips_ensure_ollama_running_in_headless(monkeypatch):
+    """Verify main() skips ensure_ollama_running and webview.start when --headless is passed."""
+    from src.app import main
+
+    monkeypatch.setattr(sys, "argv", ["src/app.py", "--headless"])
+
+    with patch("src.app.ensure_ollama_running") as mock_ensure, \
+         patch("src.app.create_app_window") as mock_create_win, \
+         patch("src.app.webview.start") as mock_start:
+        main()
+
+        mock_ensure.assert_not_called()
+        mock_create_win.assert_called_once()
+        mock_start.assert_not_called()

@@ -149,6 +149,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=100,
         help="Minimum icon width/height threshold in pixels (default: 100).",
     )
+    parser.add_argument(
+        "--text",
+        dest="text",
+        type=str,
+        default=None,
+        help="Raw text input for --script strip_cli_bars (reads stdin if omitted and piped).",
+    )
     return parser
 
 
@@ -313,8 +320,9 @@ def handle_run_script(
     top_k: int = 3,
     exe_path: Optional[str] = None,
     min_size: int = 100,
+    text: Optional[str] = None,
 ) -> int:
-    """Execute a local script tool against a file path, directory search, or .exe file.
+    """Execute a local script tool against a file path, directory search, .exe file, or text.
 
     Args:
         tool_id: Registered script tool ID.
@@ -324,11 +332,30 @@ def handle_run_script(
         top_k: Maximum number of matches to return (for semantic_search).
         exe_path: Path to Windows .exe file (for exe_icon_extractor).
         min_size: Minimum icon dimension threshold (for exe_icon_extractor).
+        text: Raw text input (for strip_cli_bars).
 
     Returns:
         0 on success, 1 on validation or execution error.
     """
     normalized_id = tool_id.strip().lower()
+    if normalized_id == "strip_cli_bars":
+        if text is not None:
+            payload = text
+        elif not sys.stdin.isatty():
+            payload = sys.stdin.read()
+        else:
+            sys.stderr.write(
+                "Error: --text or piped stdin is required when running --script strip_cli_bars.\n"
+            )
+            return 1
+        try:
+            output = script_runner.run_tool(tool_id=tool_id, text=payload)
+        except ScriptToolError as exc:
+            sys.stderr.write(f"Error: {exc}\n")
+            return 1
+        print(output)
+        return 0
+
     if normalized_id == "semantic_search":
         if not directory or not directory.strip():
             sys.stderr.write("Error: --dir is required when running --script semantic_search.\n")
@@ -425,6 +452,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             top_k=args.top_k,
             exe_path=args.exe,
             min_size=args.min_size,
+            text=args.text,
         )
 
     if args.add_task:

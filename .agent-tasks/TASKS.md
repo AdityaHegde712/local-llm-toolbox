@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: All tasks complete (Task 22 completed)
-- Total Tasks: 22
-- Completed Tasks: 22/22
+- Active Task: All tasks complete (Task 23 completed)
+- Total Tasks: 23
+- Completed Tasks: 23/23
 
 ---
 
@@ -353,3 +353,19 @@
   2. Update `initMockApi()` and add HTML test in `tests/test_api_bridge.py`. [x]
 - **Quality Gates**:
   - Working-Run Verification: `[x]` (1 new test + 204 existing = 205/205 overall suite passing)
+
+---
+
+### Task 23: Strip CLI Bars Text Cleaner Tool (`src/text_cleaner.py`, `src/script_runner.py`, `src/api_bridge.py`, `src/cli.py`)
+- **Status**: `[x]`
+- **Owner**: `developer` (`backend-engineering`)
+- **Files**: `src/text_cleaner.py`, `src/script_runner.py`, `src/api_bridge.py`, `src/cli.py`, `tests/test_text_cleaner.py`, `tests/test_script_runner.py`, `tests/test_api_bridge.py`, `tests/test_cli.py`
+- **Acceptance Criteria**:
+  1. `src/text_cleaner.py` implements `strip_cli_bars(text: str) -> str` removing leading box-drawing vertical bars (`┃`, `│`, `▏`, `▎`, `▍`, `▌`, `┆`, `┇`, `┊`, `┋`), turning bar-only lines into `""`, dedenting bar-lines while preserving nested indentation, keeping non-bar lines intact, preserving LF line breaks, and returning `""` for empty input. [x]
+  2. Register `strip_cli_bars` in `src/script_runner.py` (`input_mode: "text"`) and dispatch in `run_tool(..., text="")`. [x]
+  3. Update `ApiBridge.run_script_tool(..., text="")` to forward `text` while preserving backward compatibility. [x]
+  4. Add `--text` flag and non-TTY stdin support in `src/cli.py` for `--script strip_cli_bars`. [x]
+  5. Strict TDD: Unit tests written first covering `strip_cli_bars`, registry/dispatch, bridge forwarding, and CLI `--text`/stdin/error paths. [x]
+- **Quality Gates**:
+  - TDD Red-Green-Refactor: `[x]`
+  - Working-Run Verification: `[x]` (12 new tests + 205 existing = 217/217 overall suite passing)

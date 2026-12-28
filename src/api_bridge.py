@@ -381,8 +381,9 @@ class ApiBridge:
         top_k: int = 3,
         exe_path: str = "",
         min_size: int = 100,
+        text: str = "",
     ) -> Dict[str, Any]:
-        """Execute a registered local script tool with file, directory, or exe inputs.
+        """Execute a registered local script tool with file, directory, exe, or text inputs.
 
         Args:
             tool_id: Identifier of the registered script tool.
@@ -393,6 +394,7 @@ class ApiBridge:
             top_k: Maximum number of results to return for directory-search tools.
             exe_path: Path to Windows .exe file for exe_icon_extractor.
             min_size: Minimum icon dimension threshold for exe_icon_extractor.
+            text: Raw text payload for text-processing tools (e.g. strip_cli_bars).
 
         Returns:
             Dictionary with 'success' (bool), 'output' (str), and 'error' (str or None).
@@ -421,6 +423,9 @@ class ApiBridge:
             ):
                 run_kwargs["exe_path"] = exe_path
                 run_kwargs["min_size"] = min_size
+
+            if normalized_id == "strip_cli_bars" or text:
+                run_kwargs["text"] = text
 
             output = script_runner.run_tool(**run_kwargs)
             return {

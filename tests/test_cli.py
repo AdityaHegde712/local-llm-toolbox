@@ -903,4 +903,69 @@ class TestScriptCLI:
         captured = capsys.readouterr()
         assert "No icon resources found in executable." in captured.err
 
+    def test_run_script_strip_cli_bars_with_text_flag(
+        self,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """--script strip_cli_bars --text <payload> prints cleaned text and exits 0."""
+        with patch(
+            "src.cli.script_runner.run_tool",
+            return_value="- Cleaned bullet",
+        ) as mock_run:
+            exit_code = main([
+                "--script", "strip_cli_bars",
+                "--text", "┃  - Cleaned bullet",
+            ])
+
+        assert exit_code == 0
+        captured = capsys.readouterr()
+        assert "- Cleaned bullet" in captured.out
+        mock_run.assert_called_once_with(
+            tool_id="strip_cli_bars",
+            text="┃  - Cleaned bullet",
+        )
+
+    def test_run_script_strip_cli_bars_from_stdin(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """--script strip_cli_bars reads payload from non-TTY stdin when --text is omitted."""
+        import io
+
+        fake_stdin = io.StringIO("┃  - From stdin")
+        fake_stdin.isatty = lambda: False  # type: ignore[method-assign]
+        monkeypatch.setattr(sys, "stdin", fake_stdin)
+
+        with patch(
+            "src.cli.script_runner.run_tool",
+            return_value="- From stdin",
+        ) as mock_run:
+            exit_code = main(["--script", "strip_cli_bars"])
+
+        assert exit_code == 0
+        captured = capsys.readouterr()
+        assert "- From stdin" in captured.out
+        mock_run.assert_called_once_with(
+            tool_id="strip_cli_bars",
+            text="┃  - From stdin",
+        )
+
+    def test_run_script_strip_cli_bars_missing_text_and_tty_stdin_exits_1(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """--script strip_cli_bars without --text and with TTY stdin prints error and exits 1."""
+        import io
+
+        fake_stdin = io.StringIO("")
+        fake_stdin.isatty = lambda: True  # type: ignore[method-assign]
+        monkeypatch.setattr(sys, "stdin", fake_stdin)
+
+        exit_code = main(["--script", "strip_cli_bars"])
+        assert exit_code == 1
+        captured = capsys.readouterr()
+        assert "--text" in captured.err or "stdin" in captured.err.lower()
+
 

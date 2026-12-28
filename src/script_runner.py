@@ -23,6 +23,7 @@ from src.semantic_search import (
     format_results_markdown,
     search_directory,
 )
+from src.text_cleaner import strip_cli_bars
 
 _DATA_URI_PREFIX_RE = re.compile(r"^data:[^;]*;base64,", re.IGNORECASE)
 _PANDOC_TIMEOUT_SECONDS = 60
@@ -53,6 +54,13 @@ TOOL_REGISTRY: list[dict[str, str]] = [
         "description": "Extract .ico icon files from a Windows .exe into <exe_dir>/<exe_name>_icon/.",
         "accept": ".exe",
         "input_mode": "exe_file",
+    },
+    {
+        "id": "strip_cli_bars",
+        "name": "Strip CLI Bars (agy copy cleaner)",
+        "description": "Remove leading vertical bar characters (┃ / │) and base indentation from copied CLI text.",
+        "accept": "",
+        "input_mode": "text",
     },
 ]
 
@@ -156,6 +164,7 @@ def run_tool(
     model: str = "all-minilm",
     exe_path: str = "",
     min_size: int = 100,
+    text: str = "",
 ) -> str:
     """Dispatch a registered script tool by ID."""
     normalized_id = tool_id.strip().lower()
@@ -186,5 +195,7 @@ def run_tool(
         except IconExtractorError as exc:
             raise ScriptToolError(str(exc)) from exc
         return format_icon_results_markdown(result)
+    if normalized_id == "strip_cli_bars":
+        return strip_cli_bars(text)
 
     raise ScriptToolError(f"Unknown tool: {tool_id}")

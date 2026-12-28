@@ -312,3 +312,25 @@ def test_run_tool_exe_icon_extractor_wraps_error() -> None:
         with pytest.raises(ScriptToolError, match="No icon resources found in executable."):
             run_tool("exe_icon_extractor", exe_path="C:/missing.exe")
 
+
+def test_list_tools_includes_strip_cli_bars() -> None:
+    """list_tools returns strip_cli_bars metadata with text input_mode."""
+    tools = list_tools()
+    expected = {
+        "id": "strip_cli_bars",
+        "name": "Strip CLI Bars (agy copy cleaner)",
+        "description": "Remove leading vertical bar characters (┃ / │) and base indentation from copied CLI text.",
+        "accept": "",
+        "input_mode": "text",
+    }
+    assert expected in tools
+    assert any(t["id"] == "strip_cli_bars" for t in TOOL_REGISTRY)
+
+
+def test_run_tool_strip_cli_bars_success() -> None:
+    """run_tool dispatches strip_cli_bars case-insensitively and returns cleaned text."""
+    raw = "Header\n┃  - Item 1\n┃    - Nested"
+    expected = "Header\n- Item 1\n  - Nested"
+    output = run_tool("STRIP_CLI_BARS", text=raw)
+    assert output == expected
+

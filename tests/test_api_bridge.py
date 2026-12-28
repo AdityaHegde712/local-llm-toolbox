@@ -791,6 +791,30 @@ def test_frontend_html_contains_exe_icon_extractor_ui_and_bridge_calls() -> None
     assert "exe_icon_extractor" in content
 
 
+def test_run_script_tool_strip_cli_bars_passes_text(api_bridge: ApiBridge) -> None:
+    """Verify run_script_tool forwards text to script_runner.run_tool for strip_cli_bars."""
+    with patch(
+        "src.api_bridge.script_runner.run_tool",
+        return_value="- Cleaned item",
+    ) as mock_run:
+        result = api_bridge.run_script_tool(
+            tool_id="strip_cli_bars",
+            text="┃  - Cleaned item",
+        )
+
+    assert result == {
+        "success": True,
+        "output": "- Cleaned item",
+        "error": None,
+    }
+    mock_run.assert_called_once_with(
+        tool_id="strip_cli_bars",
+        file_base64="",
+        filename="",
+        text="┃  - Cleaned item",
+    )
+
+
 
 
 

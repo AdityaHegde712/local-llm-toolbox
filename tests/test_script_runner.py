@@ -330,7 +330,7 @@ def test_list_tools_includes_strip_cli_bars() -> None:
 def test_run_tool_strip_cli_bars_success() -> None:
     """run_tool dispatches strip_cli_bars case-insensitively and returns cleaned text."""
     raw = "Header\n┃  - Item 1\n┃    - Nested"
-    expected = "Header\n- Item 1\n  - Nested"
+    expected = "Header\n- Item 1\n- Nested"
     output = run_tool("STRIP_CLI_BARS", text=raw)
     assert output == expected
 

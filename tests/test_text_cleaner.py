@@ -6,7 +6,7 @@ from src.text_cleaner import strip_cli_bars
 
 
 def test_strip_cli_bars_agy_sample_with_nested_bullets_and_first_line_without_bar() -> None:
-    """Strips ┃ bars and base indentation while preserving nested bullets and non-bar first line."""
+    """Strips ┃ bars and all leading spaces outside fenced code blocks."""
     raw = (
         "Summary of changes:\n"
         "┃   - Updated CLI parser\n"
@@ -18,10 +18,10 @@ def test_strip_cli_bars_agy_sample_with_nested_bullets_and_first_line_without_ba
     expected = (
         "Summary of changes:\n"
         "- Updated CLI parser\n"
-        "  - Added --text flag\n"
+        "- Added --text flag\n"
         "\n"
         "- Git state:\n"
-        "  - Active branch: main\n"
+        "- Active branch: main\n"
     )
     assert strip_cli_bars(raw) == expected
 
@@ -34,7 +34,7 @@ def test_strip_cli_bars_bar_only_and_whitespace_bar_lines_become_empty() -> None
 
 
 def test_strip_cli_bars_light_vertical_box_drawing_variant() -> None:
-    """Strips light box-drawing vertical bar │ and other supported bar characters."""
+    """Strips light box-drawing vertical bar │ and other supported bar characters flush left."""
     raw = (
         "  │   Line one\n"
         "  │     Indented line\n"
@@ -50,7 +50,7 @@ def test_strip_cli_bars_light_vertical_box_drawing_variant() -> None:
     )
     expected = (
         "Line one\n"
-        "  Indented line\n"
+        "Indented line\n"
         "\n"
         "Thin bar\n"
         "Quarter block\n"
@@ -69,10 +69,42 @@ def test_strip_cli_bars_empty_string() -> None:
     assert strip_cli_bars("") == ""
 
 
-def test_strip_cli_bars_text_without_bars_preserved_as_is() -> None:
-    """Text with no leading vertical bars is returned unchanged."""
+def test_strip_cli_bars_text_without_bars_strips_leading_spaces() -> None:
+    """Text with no leading vertical bars still strips leading spaces outside code blocks."""
     raw = "Plain line one\n  Indented plain line\n\nLast line"
-    assert strip_cli_bars(raw) == raw
+    expected = "Plain line one\nIndented plain line\n\nLast line"
+    assert strip_cli_bars(raw) == expected
+
+
+def test_strip_cli_bars_preserves_indentation_inside_fenced_code_blocks() -> None:
+    """Lines inside fenced code blocks preserve relative indentation after bar removal."""
+    raw = (
+        "┃   ### 1. Read First\n"
+        "┃   - **Repo:** ScrapSeg\n"
+        "┃     - Active branch: main\n"
+        "┃\n"
+        "┃   ```python\n"
+        "┃       def greet(name: str) -> str:\n"
+        "┃           if name:\n"
+        "┃               return f\"Hello, {name}\"\n"
+        "┃           return \"Hello\"\n"
+        "┃   ```\n"
+        "┃     Trailing note\n"
+    )
+    expected = (
+        "### 1. Read First\n"
+        "- **Repo:** ScrapSeg\n"
+        "- Active branch: main\n"
+        "\n"
+        "```python\n"
+        "def greet(name: str) -> str:\n"
+        "    if name:\n"
+        "        return f\"Hello, {name}\"\n"
+        "    return \"Hello\"\n"
+        "```\n"
+        "Trailing note\n"
+    )
+    assert strip_cli_bars(raw) == expected
 
 
 def test_strip_cli_bars_preserves_mid_sentence_newlines_and_normalizes_crlf() -> None:

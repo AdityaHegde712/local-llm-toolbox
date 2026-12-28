@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: All tasks complete (Task 23 completed)
-- Total Tasks: 23
-- Completed Tasks: 23/23
+- Active Task: All tasks complete (Task 24 completed)
+- Total Tasks: 24
+- Completed Tasks: 24/24
 
 ---
 
@@ -369,3 +369,19 @@
 - **Quality Gates**:
   - TDD Red-Green-Refactor: `[x]`
   - Working-Run Verification: `[x]` (12 new tests + 205 existing = 217/217 overall suite passing)
+
+---
+
+### Task 24: Frontend Scripts Tab Text Cleaner UI (`src/web/index.html`, `tests/test_api_bridge.py`)
+- **Status**: `[x]`
+- **Owner**: `developer` (`frontend-engineering`)
+- **Files**: `src/web/index.html`, `tests/test_api_bridge.py`
+- **Acceptance Criteria**:
+  1. Add `#scriptTextSection` (shown when `input_mode === "text"` or `id === "strip_cli_bars"`) with `#scriptTextInput` (`rows="10"`) and `#clearScriptTextBtn` (`type="button"`). [x]
+  2. Update `onScriptToolChange()` to toggle `#scriptDirSection`, `#scriptExeSection`, `#scriptTextSection`, and `#scriptFileSection` exclusively. [x]
+  3. Update `runScriptBtn` handler to validate non-empty text and call `api.run_script_tool(toolId, '', '', '', '', 3, '', 100, textVal)`. [x]
+  4. Update `initMockApi()` to include `strip_cli_bars` and handle `text` mode in `run_script_tool(...)`. [x]
+  5. Add `test_frontend_html_contains_text_cleaner_ui_and_bridge_calls` in `tests/test_api_bridge.py`. [x]
+- **Quality Gates**:
+  - TDD Red-Green-Refactor: `[x]`
+  - Working-Run Verification: `[x]` (1 new test + 217 existing = 218/218 overall suite passing)

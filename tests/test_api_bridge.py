@@ -815,6 +815,18 @@ def test_run_script_tool_strip_cli_bars_passes_text(api_bridge: ApiBridge) -> No
     )
 
 
+def test_frontend_html_contains_text_cleaner_ui_and_bridge_calls() -> None:
+    """Verify src/web/index.html exposes Text Cleaner UI and strip_cli_bars references."""
+    html_path = Path(__file__).resolve().parent.parent / "src" / "web" / "index.html"
+    content = html_path.read_text(encoding="utf-8")
+
+    assert 'id="scriptTextSection"' in content
+    assert 'id="scriptTextInput"' in content
+    assert 'id="clearScriptTextBtn"' in content
+    assert "strip_cli_bars" in content
+
+
+
 
 
 

@@ -755,6 +755,16 @@
           </div>
         </div>
 
+        <div id="scriptTextSection" style="display: none;">
+          <div class="form-group">
+            <div class="output-header">
+              <label for="scriptTextInput" style="margin-bottom: 0;">Input Text</label>
+              <button type="button" id="clearScriptTextBtn" class="btn btn-danger btn-sm">Clear</button>
+            </div>
+            <textarea id="scriptTextInput" rows="10" placeholder="Paste CLI text with leading ┃ or │ bars here..."></textarea>
+          </div>
+        </div>
+
         <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 10px;">
           <button type="button" id="runScriptBtn" class="btn btn-primary" style="min-width: 130px;">
             ▶ Run Script
@@ -876,6 +886,13 @@
               description: "Extract high-resolution .ico files from a Windows .exe into <exe_name>_icon/.",
               accept: ".exe",
               input_mode: "exe_file"
+            },
+            {
+              id: "strip_cli_bars",
+              name: "Strip CLI Bars (agy copy cleaner)",
+              description: "Remove leading vertical bar characters (┃ / │) and base indentation from copied CLI text.",
+              accept: "",
+              input_mode: "text"
             }
           ]),
           pick_directory: async () => ({
@@ -888,8 +905,25 @@
             path: "C:\\Program Files\\Demo\\app.exe",
             error: null
           }),
-          run_script_tool: async (toolId, fileBase64, filename, directory, query, topK, exePath, minSize) => {
+          run_script_tool: async (toolId, fileBase64, filename, directory, query, topK, exePath, minSize, textVal) => {
             await new Promise(r => setTimeout(r, 400));
+            if (toolId === "strip_cli_bars") {
+              if (!textVal || !textVal.trim()) {
+                return { success: false, output: "", error: "Please paste text to clean before running the script." };
+              }
+              const cleaned = textVal
+                .split(/\r?\n/)
+                .map(line => {
+                  const m = line.match(/^\s*[┃│▏▎▍▌┆┇┊┋]\s?(.*)$/);
+                  return m ? m[1] : line;
+                })
+                .join('\n');
+              return {
+                success: true,
+                output: cleaned,
+                error: null
+              };
+            }
             if (toolId === "exe_icon_extractor") {
               if (!exePath || !exePath.trim()) {
                 return { success: false, output: "", error: "Please enter or browse to an executable (.exe) file." };
@@ -1007,6 +1041,9 @@
     const scriptExeInput = document.getElementById('scriptExeInput');
     const browseExeBtn = document.getElementById('browseExeBtn');
     const scriptMinSizeSelect = document.getElementById('scriptMinSizeSelect');
+    const scriptTextSection = document.getElementById('scriptTextSection');
+    const scriptTextInput = document.getElementById('scriptTextInput');
+    const clearScriptTextBtn = document.getElementById('clearScriptTextBtn');
     const scriptQueryInput = document.getElementById('scriptQueryInput');
     const scriptTopKSelect = document.getElementById('scriptTopKSelect');
     const scriptDropzone = document.getElementById('scriptDropzone');
@@ -1474,9 +1511,11 @@
       const tool = currentScriptTools.find(t => t.id === selectedId) || currentScriptTools[0];
       const isDirSearch = Boolean(tool && (tool.input_mode === 'directory_search' || tool.id === 'semantic_search'));
       const isExeFile = Boolean(tool && (tool.input_mode === 'exe_file' || tool.id === 'exe_icon_extractor'));
+      const isTextMode = Boolean(tool && (tool.input_mode === 'text' || tool.id === 'strip_cli_bars'));
       scriptDirSection.style.display = isDirSearch ? 'block' : 'none';
       scriptExeSection.style.display = isExeFile ? 'block' : 'none';
-      scriptFileSection.style.display = (!isDirSearch && !isExeFile) ? 'block' : 'none';
+      scriptTextSection.style.display = isTextMode ? 'block' : 'none';
+      scriptFileSection.style.display = (!isDirSearch && !isExeFile && !isTextMode) ? 'block' : 'none';
       if (tool) {
         scriptToolDesc.textContent = tool.description || '';
         scriptFileInput.setAttribute('accept', tool.accept || '.docx');
@@ -1556,6 +1595,10 @@
       }
     });
     clearScriptFileBtn.addEventListener('click', clearScriptFile);
+    clearScriptTextBtn.addEventListener('click', () => {
+      scriptTextInput.value = '';
+      scriptErrorBanner.style.display = 'none';
+    });
     browseDirBtn.addEventListener('click', async () => {
       const api = await getApi();
       scriptErrorBanner.style.display = 'none';
@@ -1600,6 +1643,9 @@
       const isExeFile = Boolean(
         selectedTool && (selectedTool.input_mode === 'exe_file' || selectedTool.id === 'exe_icon_extractor')
       );
+      const isTextMode = Boolean(
+        selectedTool && (selectedTool.input_mode === 'text' || selectedTool.id === 'strip_cli_bars')
+      );
 
       scriptErrorBanner.style.display = 'none';
       scriptOutputArea.value = '';
@@ -1609,6 +1655,7 @@
       let topK = 3;
       let exePath = '';
       let minSize = 100;
+      let textVal = '';
 
       if (isDirSearch) {
         dirPath = scriptDirInput.value.trim();
@@ -1633,6 +1680,13 @@
           scriptErrorBanner.style.display = 'flex';
           return;
         }
+      } else if (isTextMode) {
+        textVal = scriptTextInput.value;
+        if (!textVal.trim()) {
+          scriptErrorBanner.textContent = 'Please paste text to clean before running the script.';
+          scriptErrorBanner.style.display = 'flex';
+          return;
+        }
       } else if (!currentScriptFileBase64) {
         scriptErrorBanner.textContent = 'Please select a file before running the script.';
         scriptErrorBanner.style.display = 'flex';
@@ -1648,6 +1702,8 @@
           res = await api.run_script_tool(toolId, '', '', dirPath, queryText, topK);
         } else if (isExeFile) {
           res = await api.run_script_tool(toolId, '', '', '', '', 3, exePath, minSize);
+        } else if (isTextMode) {
+          res = await api.run_script_tool(toolId, '', '', '', '', 3, '', 100, textVal);
         } else {
           res = await api.run_script_tool(toolId, currentScriptFileBase64, currentScriptFilename);
         }

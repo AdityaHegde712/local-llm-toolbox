@@ -19,6 +19,8 @@ from src.ocr_api_client import OCRApiClient
 from src.ollama_client import OllamaClient, OllamaError
 from src.script_runner import ScriptToolError
 from src.task_manager import TaskManager
+from src.voice_cleanup import VoiceCleanupError, clean_transcript
+from src.voice_engine import VoiceEngine
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -155,6 +157,27 @@ def build_parser() -> argparse.ArgumentParser:
         type=str,
         default=None,
         help="Raw text input for --script strip_cli_bars (reads stdin if omitted and piped).",
+    )
+    parser.add_argument(
+        "--transcribe",
+        dest="transcribe",
+        type=str,
+        default=None,
+        help="Path to an audio file to transcribe offline using TinyASR.",
+    )
+    parser.add_argument(
+        "--cleanup-transcript",
+        dest="cleanup_transcript",
+        type=str,
+        default=None,
+        help="Raw transcript text to clean up via local Ollama or cloud API.",
+    )
+    parser.add_argument(
+        "--cleanup-provider",
+        dest="cleanup_provider",
+        choices=["ollama", "api"],
+        default="ollama",
+        help="LLM backend provider for --cleanup-transcript (default: ollama).",
     )
     return parser
 
@@ -413,6 +436,48 @@ def handle_run_script(
     return 0
 
 
+def handle_transcribe(audio_path: str) -> int:
+    """Transcribe an audio file offline via VoiceEngine and print the transcript."""
+    target = Path(audio_path)
+    if not target.is_file():
+        sys.stderr.write(f"Error: Audio file not found: {audio_path}\n")
+        return 1
+
+    try:
+        engine = VoiceEngine()
+        transcript = engine.transcribe_file(str(target))
+    except Exception as exc:
+        sys.stderr.write(f"Error: {exc}\n")
+        return 1
+
+    print(transcript)
+    return 0
+
+
+def handle_cleanup_transcript(
+    text: str,
+    provider: str,
+    model: Optional[str],
+    system_prompt: Optional[str],
+    ollama_client: OllamaClient,
+) -> int:
+    """Clean up a raw transcript via local Ollama or cloud API."""
+    try:
+        cleaned = clean_transcript(
+            text=text,
+            provider=provider,
+            model=model or "",
+            system_prompt=system_prompt or "",
+            ollama_client=ollama_client,
+        )
+    except VoiceCleanupError as exc:
+        sys.stderr.write(f"Error: {exc}\n")
+        return 1
+
+    print(cleaned)
+    return 0
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     """Entry point for General LLM command-line runner.
 
@@ -442,6 +507,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     if args.list_scripts:
         return handle_list_scripts()
+
+    if args.transcribe is not None:
+        return handle_transcribe(args.transcribe)
+
+    if args.cleanup_transcript is not None:
+        return handle_cleanup_transcript(
+            text=args.cleanup_transcript,
+            provider=args.cleanup_provider,
+            model=args.model,
+            system_prompt=args.system_prompt,
+            ollama_client=ollama_client,
+        )
 
     if args.script:
         return handle_run_script(

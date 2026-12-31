@@ -826,6 +826,93 @@ def test_frontend_html_contains_text_cleaner_ui_and_bridge_calls() -> None:
     assert "strip_cli_bars" in content
 
 
+def test_api_bridge_voice_methods_delegate_to_voice_engine(
+    mock_ollama_client: MagicMock,
+    task_manager: TaskManager,
+    mock_ocr_api_client: MagicMock,
+) -> None:
+    """Verify ApiBridge voice methods delegate to injected VoiceEngine."""
+    from src.voice_engine import DEFAULT_CLEANUP_PROMPT, VoiceEngine
+
+    mock_voice = MagicMock(spec=VoiceEngine)
+    mock_voice.get_state.return_value = {
+        "status": "ready",
+        "error": None,
+        "is_listening": False,
+        "transcript": "hello",
+        "transcript_chunks": ["hello"],
+        "model": "TinyASR en-es-it-pt (int4)",
+    }
+    mock_voice.start_listening.return_value = {"success": True, "error": None}
+    mock_voice.stop_listening.return_value = {"success": True, "error": None}
+
+    bridge = ApiBridge(
+        ollama_client=mock_ollama_client,
+        task_manager=task_manager,
+        ocr_api_client=mock_ocr_api_client,
+        voice_engine=mock_voice,
+    )
+
+    assert bridge.get_voice_state()["status"] == "ready"
+    assert bridge.start_voice_listening() == {"success": True, "error": None}
+    assert bridge.stop_voice_listening() == {"success": True, "error": None}
+    assert bridge.clear_voice_transcript() == {"success": True, "error": None}
+    mock_voice.clear_transcript.assert_called_once()
+    assert bridge.get_default_cleanup_prompt() == DEFAULT_CLEANUP_PROMPT
+
+
+def test_api_bridge_cleanup_voice_transcript_success_and_error(
+    mock_ollama_client: MagicMock,
+    task_manager: TaskManager,
+    mock_ocr_api_client: MagicMock,
+) -> None:
+    """Verify cleanup_voice_transcript calls clean_transcript and wraps errors."""
+    from src.voice_cleanup import CloudTextClient, VoiceCleanupError
+
+    mock_cloud = MagicMock(spec=CloudTextClient)
+    bridge = ApiBridge(
+        ollama_client=mock_ollama_client,
+        task_manager=task_manager,
+        ocr_api_client=mock_ocr_api_client,
+        cloud_text_client=mock_cloud,
+    )
+
+    with patch("src.api_bridge.clean_transcript", return_value="Cleaned text.") as mock_clean:
+        result = bridge.cleanup_voice_transcript(
+            text="um raw text",
+            provider="api",
+            model="",
+            system_prompt="Be concise.",
+        )
+
+    assert result == {
+        "success": True,
+        "output": "Cleaned text.",
+        "error": None,
+    }
+    mock_clean.assert_called_once_with(
+        text="um raw text",
+        provider="api",
+        model="",
+        system_prompt="Be concise.",
+        ollama_client=mock_ollama_client,
+        cloud_client=mock_cloud,
+    )
+
+    with patch(
+        "src.api_bridge.clean_transcript",
+        side_effect=VoiceCleanupError("API not configured"),
+    ):
+        err_result = bridge.cleanup_voice_transcript(text="um raw text", provider="api")
+
+    assert err_result == {
+        "success": False,
+        "output": "",
+        "error": "API not configured",
+    }
+
+
+
 
 
 

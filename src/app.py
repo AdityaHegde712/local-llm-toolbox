@@ -133,11 +133,13 @@ def create_app_window(
 def main() -> None:
     """Application entrypoint: ensures Ollama is running, creates window, and starts webview."""
     is_headless = "--headless" in sys.argv or "--dry-run" in sys.argv
-    if not is_headless:
-        ensure_ollama_running()
-    create_app_window()
     if is_headless:
+        create_app_window()
         return
+    ensure_ollama_running()
+    bridge = ApiBridge()
+    bridge.voice_engine.start_background_load()
+    create_app_window(api_bridge=bridge)
     webview.start()
 
 

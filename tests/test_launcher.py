@@ -346,3 +346,43 @@ def test_app_main_skips_ensure_ollama_running_in_headless(monkeypatch):
         mock_ensure.assert_not_called()
         mock_create_win.assert_called_once()
         mock_start.assert_not_called()
+
+
+def test_app_main_starts_background_voice_load_and_injects_bridge(monkeypatch):
+    """Verify main() creates ApiBridge, starts TinyASR background load, and passes bridge to window."""
+    from src.app import main
+
+    monkeypatch.setattr(sys, "argv", ["src/app.py"])
+    mock_bridge = MagicMock(spec=ApiBridge)
+    mock_bridge.voice_engine = MagicMock()
+
+    with patch("src.app.ensure_ollama_running") as mock_ensure, \
+         patch("src.app.ApiBridge", return_value=mock_bridge) as mock_bridge_cls, \
+         patch("src.app.create_app_window") as mock_create_win, \
+         patch("src.app.webview.start") as mock_start:
+        main()
+
+        mock_ensure.assert_called_once()
+        mock_bridge_cls.assert_called_once()
+        mock_bridge.voice_engine.start_background_load.assert_called_once()
+        mock_create_win.assert_called_once_with(api_bridge=mock_bridge)
+        mock_start.assert_called_once()
+
+
+def test_app_main_skips_voice_background_load_in_dry_run(monkeypatch):
+    """Verify main() skips Ollama check, voice load, and webview.start in --dry-run mode."""
+    from src.app import main
+
+    monkeypatch.setattr(sys, "argv", ["src/app.py", "--dry-run"])
+
+    with patch("src.app.ensure_ollama_running") as mock_ensure, \
+         patch("src.app.ApiBridge") as mock_bridge_cls, \
+         patch("src.app.create_app_window") as mock_create_win, \
+         patch("src.app.webview.start") as mock_start:
+        main()
+
+        mock_ensure.assert_not_called()
+        mock_bridge_cls.assert_not_called()
+        mock_create_win.assert_called_once_with()
+        mock_start.assert_not_called()
+

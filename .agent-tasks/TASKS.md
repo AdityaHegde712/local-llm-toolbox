@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: All tasks complete (Task 24 completed)
-- Total Tasks: 24
-- Completed Tasks: 24/24
+- Active Task: Task 28 (Frontend Voice Tab UI)
+- Total Tasks: 27
+- Completed Tasks: 26/27
 
 ---
 
@@ -389,31 +389,31 @@
 ---
 
 ### Task 26: Voice Engine (`src/voice_engine.py`, `tests/test_voice_engine.py`)
-- **Status**: `[ ]`
+- **Status**: `[x]`
 - **Owner**: `developer` (`backend-engineering`)
 - **Files**: `src/voice_engine.py`, `tests/test_voice_engine.py`
 - **Acceptance Criteria**:
-  1. `VoiceEngine` wraps `onnx_asr` (`istupakov/tinyasr-onnx`, `en-es-it-pt`, `int4`, `CPUExecutionProvider`) + `silero` VAD + `sounddevice` 16kHz mono stream.
-  2. Background daemon loading (`start_background_load()`), Start/Stop Listening with VAD silence gating and flush-on-stop, transcript buffer (`get_state`, `clear_transcript`), and `transcribe_file`.
-  3. Strict TDD with mocked loader and audio stream.
+  1. `VoiceEngine` wraps `onnx_asr` (`istupakov/tinyasr-onnx`, `en-es-it-pt`, `int4`, `CPUExecutionProvider`) + `silero` VAD + `sounddevice` 16kHz mono stream. [x]
+  2. Background daemon loading (`start_background_load()`), Start/Stop Listening with VAD silence gating and flush-on-stop, transcript buffer (`get_state`, `clear_transcript`), and `transcribe_file`. [x]
+  3. Strict TDD with mocked loader and audio stream. [x]
 - **Quality Gates**:
-  - TDD Red-Green-Refactor: `[ ]`
-  - Working-Run Verification: `[ ]`
+  - TDD Red-Green-Refactor: `[x]`
+  - Working-Run Verification: `[x]` (9/9 unit tests passing)
 
 ---
 
 ### Task 27: Transcript Cleanup Client, Bridge, Startup Hook & CLI Parity
-- **Status**: `[ ]`
+- **Status**: `[x]`
 - **Owner**: `developer` (`backend-engineering`)
-- **Files**: `src/voice_cleanup.py`, `src/api_bridge.py`, `src/app.py`, `src/cli.py`, `.env.example`, tests
+- **Files**: `src/voice_cleanup.py`, `src/api_bridge.py`, `src/app.py`, `src/cli.py`, `.env.example`, `tests/test_voice_cleanup.py`, `tests/test_api_bridge.py`, `tests/test_cli.py`, `tests/test_launcher.py`
 - **Acceptance Criteria**:
-  1. `clean_transcript(...)` supports `"ollama"` (`OllamaClient`) and `"api"` (OpenAI-compatible `CLEANUP_API_*` with `OCR_API_*` fallback from env/`.env`).
-  2. `ApiBridge` exposes `get_voice_state`, `start_voice_listening`, `stop_voice_listening`, `clear_voice_transcript`, `cleanup_voice_transcript`.
-  3. `src/app.py:main()` starts background TinyASR load before opening window (skipped in `--headless`/`--dry-run`).
-  4. `src/cli.py` adds `--transcribe` and `--cleanup-transcript` / `--cleanup-provider`.
+  1. `clean_transcript(...)` supports `"ollama"` (`OllamaClient`) and `"api"` (OpenAI-compatible `CLEANUP_API_*` with `OCR_API_*` fallback from env/`.env`). [x]
+  2. `ApiBridge` exposes `get_voice_state`, `start_voice_listening`, `stop_voice_listening`, `clear_voice_transcript`, `get_default_cleanup_prompt`, `cleanup_voice_transcript`. [x]
+  3. `src/app.py:main()` starts background TinyASR load before opening window (skipped in `--headless`/`--dry-run`). [x]
+  4. `src/cli.py` adds `--transcribe` and `--cleanup-transcript` / `--cleanup-provider`. [x]
 - **Quality Gates**:
-  - TDD Red-Green-Refactor: `[ ]`
-  - Working-Run Verification: `[ ]`
+  - TDD Red-Green-Refactor: `[x]`
+  - Working-Run Verification: `[x]` (23 new tests; 251/251 overall suite passing)
 
 ---
 

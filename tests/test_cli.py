@@ -969,3 +969,115 @@ class TestScriptCLI:
         assert "--text" in captured.err or "stdin" in captured.err.lower()
 
 
+class TestVoiceCLI:
+    """Tests for --transcribe and --cleanup-transcript CLI flags."""
+
+    def test_transcribe_success(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """--transcribe <path> runs VoiceEngine.transcribe_file and prints transcript."""
+        audio_file = tmp_path / "sample.wav"
+        audio_file.write_bytes(b"RIFFfake")
+
+        with patch("src.cli.VoiceEngine") as mock_engine_cls:
+            mock_engine_cls.return_value.transcribe_file.return_value = "hello from audio"
+            exit_code = main(["--transcribe", str(audio_file)])
+
+        assert exit_code == 0
+        captured = capsys.readouterr()
+        assert "hello from audio" in captured.out
+        mock_engine_cls.return_value.transcribe_file.assert_called_once_with(str(audio_file))
+
+    def test_transcribe_missing_file_exits_1(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """--transcribe with non-existent file exits 1."""
+        missing_path = tmp_path / "missing.wav"
+        exit_code = main(["--transcribe", str(missing_path)])
+        assert exit_code == 1
+        captured = capsys.readouterr()
+        assert "not found" in captured.err.lower()
+
+    def test_transcribe_error_exits_1(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """--transcribe wraps runtime errors and exits 1."""
+        audio_file = tmp_path / "sample.wav"
+        audio_file.write_bytes(b"RIFFfake")
+
+        with patch("src.cli.VoiceEngine") as mock_engine_cls:
+            mock_engine_cls.return_value.transcribe_file.side_effect = RuntimeError("ASR failed")
+            exit_code = main(["--transcribe", str(audio_file)])
+
+        assert exit_code == 1
+        captured = capsys.readouterr()
+        assert "ASR failed" in captured.err
+
+    def test_cleanup_transcript_success(
+        self,
+        mock_ollama_client: MagicMock,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """--cleanup-transcript invokes clean_transcript with selected provider."""
+        with patch("src.cli.clean_transcript", return_value="Clean output.") as mock_clean:
+            exit_code = main([
+                "--cleanup-transcript", "um dirty text",
+                "--cleanup-provider", "api",
+                "--model", "custom-model",
+                "--system-prompt", "Tighten it.",
+            ])
+
+        assert exit_code == 0
+        captured = capsys.readouterr()
+        assert "Clean output." in captured.out
+        mock_clean.assert_called_once_with(
+            text="um dirty text",
+            provider="api",
+            model="custom-model",
+            system_prompt="Tighten it.",
+            ollama_client=mock_ollama_client,
+        )
+
+    def test_cleanup_transcript_default_provider_is_ollama(
+        self,
+        mock_ollama_client: MagicMock,
+    ) -> None:
+        """--cleanup-transcript defaults --cleanup-provider to ollama."""
+        with patch("src.cli.clean_transcript", return_value="Clean output.") as mock_clean:
+            exit_code = main(["--cleanup-transcript", "um hello"])
+
+        assert exit_code == 0
+        mock_clean.assert_called_once_with(
+            text="um hello",
+            provider="ollama",
+            model="",
+            system_prompt="",
+            ollama_client=mock_ollama_client,
+        )
+
+    def test_cleanup_transcript_error_exits_1(
+        self,
+        mock_ollama_client: MagicMock,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """VoiceCleanupError during --cleanup-transcript prints error and exits 1."""
+        from src.voice_cleanup import VoiceCleanupError
+
+        with patch(
+            "src.cli.clean_transcript",
+            side_effect=VoiceCleanupError("Cloud API missing"),
+        ):
+            exit_code = main(["--cleanup-transcript", "um hello", "--cleanup-provider", "api"])
+
+        assert exit_code == 1
+        captured = capsys.readouterr()
+        assert "Cloud API missing" in captured.err
+
+
+

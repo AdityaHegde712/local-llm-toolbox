@@ -12,6 +12,13 @@ from src.ocr_api_client import OCRApiClient, OCRApiError
 from src.ollama_client import OllamaClient, OllamaError
 from src.script_runner import ScriptToolError
 from src.task_manager import TaskManager
+from src.voice_cleanup import (
+    DEFAULT_CLEANUP_PROMPT,
+    CloudTextClient,
+    VoiceCleanupError,
+    clean_transcript,
+)
+from src.voice_engine import VoiceEngine
 
 logger = logging.getLogger(__name__)
 
@@ -35,17 +42,25 @@ class ApiBridge:
         ollama_client: Optional[OllamaClient] = None,
         task_manager: Optional[TaskManager] = None,
         ocr_api_client: Optional[OCRApiClient] = None,
+        voice_engine: Optional[VoiceEngine] = None,
+        cloud_text_client: Optional[CloudTextClient] = None,
     ) -> None:
-        """Initialize ApiBridge with OllamaClient, TaskManager, and OCRApiClient.
+        """Initialize ApiBridge with backend clients and voice services.
 
         Args:
             ollama_client: Optional injected OllamaClient. Defaults to a new OllamaClient().
             task_manager: Optional injected TaskManager. Defaults to a new TaskManager().
             ocr_api_client: Optional injected OCRApiClient. Defaults to a new OCRApiClient().
+            voice_engine: Optional injected VoiceEngine. Defaults to a new VoiceEngine().
+            cloud_text_client: Optional injected CloudTextClient. Defaults to a new CloudTextClient().
         """
         self.ollama_client = ollama_client if ollama_client is not None else OllamaClient()
         self.task_manager = task_manager if task_manager is not None else TaskManager()
         self.ocr_api_client = ocr_api_client if ocr_api_client is not None else OCRApiClient()
+        self.voice_engine = voice_engine if voice_engine is not None else VoiceEngine()
+        self.cloud_text_client = (
+            cloud_text_client if cloud_text_client is not None else CloudTextClient()
+        )
 
     def get_models(self) -> Dict[str, Any]:
         """Fetch available models from local Ollama daemon.
@@ -442,6 +457,64 @@ class ApiBridge:
             }
         except Exception as exc:
             logger.exception("Unexpected error executing script tool '%s': %s", tool_id, exc)
+            return {
+                "success": False,
+                "output": "",
+                "error": str(exc),
+            }
+
+    def get_voice_state(self) -> Dict[str, Any]:
+        """Return a thread-safe snapshot of voice engine status and transcript."""
+        return self.voice_engine.get_state()
+
+    def start_voice_listening(self) -> Dict[str, Any]:
+        """Start capturing microphone audio for live voice dictation."""
+        return self.voice_engine.start_listening()
+
+    def stop_voice_listening(self) -> Dict[str, Any]:
+        """Stop microphone capture and flush pending audio segments."""
+        return self.voice_engine.stop_listening()
+
+    def clear_voice_transcript(self) -> Dict[str, Any]:
+        """Clear accumulated voice transcript chunks."""
+        self.voice_engine.clear_transcript()
+        return {"success": True, "error": None}
+
+    def get_default_cleanup_prompt(self) -> str:
+        """Return the default system prompt used for transcript cleanup."""
+        return DEFAULT_CLEANUP_PROMPT
+
+    def cleanup_voice_transcript(
+        self,
+        text: str,
+        provider: str = "ollama",
+        model: str = "",
+        system_prompt: str = "",
+    ) -> Dict[str, Any]:
+        """Clean up a raw transcript using local Ollama or external Cloud API."""
+        try:
+            output = clean_transcript(
+                text=text,
+                provider=provider,
+                model=model,
+                system_prompt=system_prompt,
+                ollama_client=self.ollama_client,
+                cloud_client=self.cloud_text_client,
+            )
+            return {
+                "success": True,
+                "output": output,
+                "error": None,
+            }
+        except VoiceCleanupError as exc:
+            logger.warning("Transcript cleanup failed: %s", exc)
+            return {
+                "success": False,
+                "output": "",
+                "error": str(exc),
+            }
+        except Exception as exc:
+            logger.exception("Unexpected error during transcript cleanup: %s", exc)
             return {
                 "success": False,
                 "output": "",

@@ -912,6 +912,39 @@ def test_api_bridge_cleanup_voice_transcript_success_and_error(
     }
 
 
+def test_frontend_html_contains_voice_tab_ui_and_bridge_calls() -> None:
+    """Verify src/web/index.html exposes the Voice tab UI and voice bridge calls."""
+    html_path = Path(__file__).resolve().parent.parent / "src" / "web" / "index.html"
+    content = html_path.read_text(encoding="utf-8")
+
+    assert 'data-tab="voice-tab"' in content
+    assert 'id="voice-tab"' in content
+    assert 'id="voiceStatusBadge"' in content
+    assert 'id="voiceModelLabel"' in content
+    assert 'id="voiceToggleBtn"' in content
+    assert 'id="voiceErrorBanner"' in content
+    assert 'id="voiceTranscriptArea"' in content
+    assert 'id="copyVoiceRawBtn"' in content
+    assert 'id="clearVoiceBtn"' in content
+    assert 'id="voiceCleanupProvider"' in content
+    assert 'id="voiceCleanupApiHint"' in content
+    assert 'id="voiceCleanupPromptCollapsible"' in content
+    assert 'id="voiceCleanupPromptToggle"' in content
+    assert 'id="voiceCleanupPromptInput"' in content
+    assert 'id="resetVoicePromptBtn"' in content
+    assert 'id="voiceCleanupBtn"' in content
+    assert 'id="voiceCleanupStatus"' in content
+    assert 'id="voiceCleanedArea"' in content
+    assert 'id="copyVoiceCleanedBtn"' in content
+    assert "get_voice_state" in content
+    assert "start_voice_listening" in content
+    assert "stop_voice_listening" in content
+    assert "clear_voice_transcript" in content
+    assert "get_default_cleanup_prompt" in content
+    assert "cleanup_voice_transcript" in content
+
+
+
 
 
 

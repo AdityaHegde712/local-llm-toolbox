@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: Task 28 (Frontend Voice Tab UI)
+- Active Task: None (Task 28 complete)
 - Total Tasks: 27
-- Completed Tasks: 26/27
+- Completed Tasks: 27/27
 
 ---
 
@@ -418,13 +418,13 @@
 ---
 
 ### Task 28: Frontend Voice Tab UI (`src/web/index.html`, `tests/test_api_bridge.py`)
-- **Status**: `[ ]`
+- **Status**: `[x]`
 - **Owner**: `developer` (`frontend-engineering`)
 - **Files**: `src/web/index.html`, `tests/test_api_bridge.py`
 - **Acceptance Criteria**:
-  1. Add top-level **Voice** tab with live status badge (`Loading TinyASR...` / `Ready` / `Listening...` / `Error`) and **Start / Stop Listening** toggle button.
-  2. Dual text boxes: Box 1 raw plaintext transcript (`Copy` + `Clear`), Box 2 cleaned output (`Copy`).
-  3. Optional LLM cleanup controls: provider dropdown (`Local Ollama` / `Cloud API (.env)`), collapsible/editable cleanup system prompt, **Clean Up Transcript** button.
-  4. Light polling only while loading or listening; preserves manual edits.
+  1. Add top-level **Voice** tab with live status badge (`Loading TinyASR...` / `Ready` / `Listening...` / `Error`) and **Start / Stop Listening** toggle button. [x]
+  2. Dual text boxes: Box 1 raw plaintext transcript (`Copy` + `Clear`), Box 2 cleaned output (`Copy`). [x]
+  3. Optional LLM cleanup controls: provider dropdown (`Local Ollama` / `Cloud API (.env)`), collapsible/editable cleanup system prompt, **Clean Up Transcript** button. [x]
+  4. Light polling only while loading or listening; preserves manual edits. [x]
 - **Quality Gates**:
-  - Working-Run Verification: `[ ]`
+  - Working-Run Verification: `[x]` (1 new test + 251 existing = 252/252 overall suite passing)

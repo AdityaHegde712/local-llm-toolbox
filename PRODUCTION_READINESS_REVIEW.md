@@ -57,5 +57,5 @@
 ## 4. Verification Evidence & Quality Checklist
 - **Unit & Integration Tests**: 73 passing tests across `tests/` in 0.68s.
 - **CLI Parity**: Full CLI functionality verified (`python -m src.cli --list-tasks`, `--list-models`, `--add-task`).
-- **Start Menu Shortcut**: Verified on Windows at `C:\Users\hifia\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\General LLM.lnk`.
+- **Start Menu Shortcut**: Verified on Windows at `%APPDATA%\Microsoft\Windows\Start Menu\Programs\General LLM.lnk`.
 - **UTF-8 Cleanliness**: Verified across all source files, templates, and documentation.

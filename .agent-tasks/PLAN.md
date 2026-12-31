@@ -72,7 +72,7 @@ A lightweight, local Windows desktop application interfacing with a local GPU-ac
 
 ### Phase 4: Working-Run Verification & End-to-End Walkthrough [x]
 - [x] Task 6: Live system verification with running/mocked Ollama; test task creation, ephemeral prompt tweaking, and shortcut installation.
-- **Exit Criteria Met**: End-to-end working run verified; CLI routes tested; Windows Start Menu shortcut verified on disk at `C:\Users\hifia\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\General LLM.lnk`.
+- **Exit Criteria Met**: End-to-end working run verified; CLI routes tested; Windows Start Menu shortcut verified on disk at `%APPDATA%\Microsoft\Windows\Start Menu\Programs\General LLM.lnk`.
 
 ### Phase 5: Production Readiness & Codebase Curation [x]
 - [x] Task 7: Production-readiness audit (`PRODUCTION_READINESS_REVIEW.md`) and comprehensive documentation (`CODEBASE.md`).

@@ -7,3 +7,11 @@ htmlcov/
 *.log
 tasks.json
 .env
+.env.*
+!.env.example
+.venv/
+venv/
+*_icon/
+*.lnk
+Thumbs.db
+.DS_Store

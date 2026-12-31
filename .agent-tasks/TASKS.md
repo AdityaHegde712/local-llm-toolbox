@@ -385,3 +385,46 @@
 - **Quality Gates**:
   - TDD Red-Green-Refactor: `[x]`
   - Working-Run Verification: `[x]` (1 new test + 217 existing = 218/218 overall suite passing)
+
+---
+
+### Task 26: Voice Engine (`src/voice_engine.py`, `tests/test_voice_engine.py`)
+- **Status**: `[ ]`
+- **Owner**: `developer` (`backend-engineering`)
+- **Files**: `src/voice_engine.py`, `tests/test_voice_engine.py`
+- **Acceptance Criteria**:
+  1. `VoiceEngine` wraps `onnx_asr` (`istupakov/tinyasr-onnx`, `en-es-it-pt`, `int4`, `CPUExecutionProvider`) + `silero` VAD + `sounddevice` 16kHz mono stream.
+  2. Background daemon loading (`start_background_load()`), Start/Stop Listening with VAD silence gating and flush-on-stop, transcript buffer (`get_state`, `clear_transcript`), and `transcribe_file`.
+  3. Strict TDD with mocked loader and audio stream.
+- **Quality Gates**:
+  - TDD Red-Green-Refactor: `[ ]`
+  - Working-Run Verification: `[ ]`
+
+---
+
+### Task 27: Transcript Cleanup Client, Bridge, Startup Hook & CLI Parity
+- **Status**: `[ ]`
+- **Owner**: `developer` (`backend-engineering`)
+- **Files**: `src/voice_cleanup.py`, `src/api_bridge.py`, `src/app.py`, `src/cli.py`, `.env.example`, tests
+- **Acceptance Criteria**:
+  1. `clean_transcript(...)` supports `"ollama"` (`OllamaClient`) and `"api"` (OpenAI-compatible `CLEANUP_API_*` with `OCR_API_*` fallback from env/`.env`).
+  2. `ApiBridge` exposes `get_voice_state`, `start_voice_listening`, `stop_voice_listening`, `clear_voice_transcript`, `cleanup_voice_transcript`.
+  3. `src/app.py:main()` starts background TinyASR load before opening window (skipped in `--headless`/`--dry-run`).
+  4. `src/cli.py` adds `--transcribe` and `--cleanup-transcript` / `--cleanup-provider`.
+- **Quality Gates**:
+  - TDD Red-Green-Refactor: `[ ]`
+  - Working-Run Verification: `[ ]`
+
+---
+
+### Task 28: Frontend Voice Tab UI (`src/web/index.html`, `tests/test_api_bridge.py`)
+- **Status**: `[ ]`
+- **Owner**: `developer` (`frontend-engineering`)
+- **Files**: `src/web/index.html`, `tests/test_api_bridge.py`
+- **Acceptance Criteria**:
+  1. Add top-level **Voice** tab with live status badge (`Loading TinyASR...` / `Ready` / `Listening...` / `Error`) and **Start / Stop Listening** toggle button.
+  2. Dual text boxes: Box 1 raw plaintext transcript (`Copy` + `Clear`), Box 2 cleaned output (`Copy`).
+  3. Optional LLM cleanup controls: provider dropdown (`Local Ollama` / `Cloud API (.env)`), collapsible/editable cleanup system prompt, **Clean Up Transcript** button.
+  4. Light polling only while loading or listening; preserves manual edits.
+- **Quality Gates**:
+  - Working-Run Verification: `[ ]`

@@ -87,3 +87,13 @@
   - **Ollama Auto-Start**: In `src/app.py`, check if Ollama is reachable; if not, resolve `ollama app.exe` (`OLLAMA_APP_PATH` -> `%LOCALAPPDATA%\Programs\Ollama\ollama app.exe` -> `PATH`) and launch detached (`DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP`), polling briefly before UI load.
   - **Semantic Search Speedup**: Cache per-entry embeddings in `src/semantic_search.py` keyed by `(model, normalized_name)` and pass `keep_alive="30m"` to `OllamaClient.embed()`, reducing repeat queries to a single query embedding.
   - **EXE Icon Extractor**: Implement `src/icon_extractor.py` using installed `pefile` (`RT_GROUP_ICON` / `RT_ICON` parsing), exporting individual `.ico` files (`>= min_size`, default `100px`, with largest-icon fallback) plus a combined multi-size `.ico` into `<exe_parent>/<exe_stem>_icon/`.
+
+## D-012: Voice Tab — TinyASR (`int4` ONNX) + Silero VAD + Dual-Box Cleanup
+- **Status**: Locked
+- **Context**: User wants a Voice tab for dictating bug reports using Telegram's TinyASR (`int4`), loaded in the background on startup with an explicit Start/Stop Listening toggle and Silero VAD silence gating, plus an optional grammar/filler cleanup LLM step.
+- **Decision**:
+  - Use `onnx-asr[cpu,hub]` + `sounddevice` + Silero VAD on CPU (since native `tinyasr` PyPI lacks Windows wheels; zero VRAM contention with Ollama).
+  - Checkpoint: `istupakov/tinyasr-onnx`, subfolder `en-es-it-pt`, quantization `int4` (44.9 MiB), language `en`.
+  - Load model in a daemon background thread on app startup so the UI opens immediately with a live status pill (`Loading TinyASR...` -> `Ready` -> `Listening`).
+  - Dual-box UI: Box 1 = raw plaintext transcript (+ Copy/Clear), Box 2 = optional cleaned output (+ Copy) with editable cleanup system prompt and selectable provider (`Local Ollama` or `Cloud API (.env)` reusing OpenAI-compatible env vars).
+- **Rejected Alternatives**: Always-on mic capture (2/5 — wastes CPU, interferes with calls, risks accidental capture); native `tinyasr` PyPI package (requires Rust build on Windows).

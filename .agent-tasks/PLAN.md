@@ -75,13 +75,15 @@ A lightweight, local Windows desktop application interfacing with a local GPU-ac
 - **Exit Criteria Met**: End-to-end working run verified; CLI routes tested; Windows Start Menu shortcut verified on disk at `%APPDATA%\Microsoft\Windows\Start Menu\Programs\General LLM.lnk`.
 
 ### Phase 5: Production Readiness & Codebase Curation [x]
-- [x] Task 7: Production-readiness audit (`PRODUCTION_READINESS_REVIEW.md`) and comprehensive documentation (`CODEBASE.md`).
-- **Exit Criteria Met**: Production-readiness review and authoritative codebase architecture documentation generated.
+- [x] Task 7: Initial production-readiness audit (archived at `.agent-tasks/archived/PRODUCTION_READINESS_REVIEW.md`) and `CODEBASE.md` (kept current).
+- **Exit Criteria Met**: Walking-skeleton audit completed and archived; `CODEBASE.md` updated for post-v1 features.
 
 ---
 
-## vNext Proposed Additions
-- **Non-Guardrailed Local Model**: Evaluate and pull an uncensored/abliterated local Ollama model (e.g., `dolphin-llama3` or `huihui_ai/qwen2.5-abliterated`) so summarization of crude language does not trigger refusals.
-- **Vision & OCR Task (Markdown Output)**:
-  - Investigate why `qwen2.5vl` models fail on current text-only `/api/generate` calls and add multimodal `images` (base64) support in `src/ollama_client.py` and `src/api_bridge.py` (or integrate an OCR API).
-  - Add an **OCR** built-in task outputting clean Markdown, plus image upload/paste support in `src/web/index.html` and `--image` flag in `src/cli.py`.
+## Shipped Post-v1 Additions (Tasks 8–29)
+- [x] **Launcher Fixes (`B-001`, `B-002`)**: `pathlib`-anchored `sys.path` in `src/app.py`, detached `start "" pythonw` in `run.bat`, and auto-start `ollama app.exe` on startup (D-007, D-011).
+- [x] **Non-Guardrailed Local Model**: Pulled `dolphin3:8b` via Ollama for uncensored summarization and short generation.
+- [x] **Vision & OCR Task (Markdown Output)**: Increased `OllamaClient` timeout to `180s`, added multimodal `images` support, built-in `OCR` task, `src/ocr_api_client.py` (`.env.example`), CLI `--image`/`--ocr-provider`, and drag/drop/paste UI (D-008).
+- [x] **Scripts Tab & Utilities**: Extensible `src/script_runner.py` registry with `docx_to_md` (Pandoc 3.10, D-009), `semantic_search` (`all-minilm` embeddings + cache + `keep_alive="30m"`, loopback proxy bypass, D-010, D-011), `exe_icon_extractor` (`pefile`, D-011), and `strip_cli_bars` (flush-left outside fenced code blocks, Task 23–25).
+- [x] **Voice Tab (TinyASR `int4` + Silero VAD)**: Background-loaded `onnx-asr` (`istupakov/tinyasr-onnx`, `en-es-it-pt`, `int4`, CPU), Start/Stop toggle, `ffmpeg`-backed MP3 upload, dual Copy boxes, and optional cleanup LLM (`Local Ollama` or `Cloud API`) (D-012, Tasks 26–29).
+- [x] **Public Repo Published**: Renamed default branch to `main`, added `README.md`, `requirements.txt`, MIT `LICENSE`, and pushed initial release to `https://github.com/AdityaHegde712/local-llm-toolbox.git`. (Voice tab commits `0ef61e1`..`4702111` + this docs/handoff update are local on `main` awaiting push.)

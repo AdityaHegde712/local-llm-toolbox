@@ -944,6 +944,112 @@ def test_frontend_html_contains_voice_tab_ui_and_bridge_calls() -> None:
     assert "cleanup_voice_transcript" in content
 
 
+def test_api_bridge_transcribe_voice_file_base64_and_data_uri(
+    mock_ollama_client: MagicMock,
+    task_manager: TaskManager,
+    mock_ocr_api_client: MagicMock,
+) -> None:
+    """Verify transcribe_voice_file strips data URI, writes temp file with sanitized suffix, and transcribes."""
+    import base64
+    from src.voice_engine import VoiceEngine
+
+    captured: dict[str, Any] = {}
+
+    def fake_transcribe(path: Path) -> str:
+        p = Path(path)
+        captured["suffix"] = p.suffix
+        captured["bytes"] = p.read_bytes()
+        captured["exists"] = p.exists()
+        return "Hello from MP3"
+
+    mock_voice = MagicMock(spec=VoiceEngine)
+    mock_voice.transcribe_file.side_effect = fake_transcribe
+
+    bridge = ApiBridge(
+        ollama_client=mock_ollama_client,
+        task_manager=task_manager,
+        ocr_api_client=mock_ocr_api_client,
+        voice_engine=mock_voice,
+    )
+
+    raw_bytes = b"ID3fake-mp3-bytes"
+    b64 = base64.b64encode(raw_bytes).decode("ascii")
+    data_uri = f"data:audio/mpeg;base64,{b64}"
+
+    result = bridge.transcribe_voice_file(file_base64=data_uri, filename="my recording.mp3")
+
+    assert result == {
+        "success": True,
+        "output": "Hello from MP3",
+        "error": None,
+    }
+    assert captured["suffix"] == ".mp3"
+    assert captured["bytes"] == raw_bytes
+    assert captured["exists"] is True
+
+
+def test_api_bridge_transcribe_voice_file_missing_input(
+    mock_ollama_client: MagicMock,
+    task_manager: TaskManager,
+    mock_ocr_api_client: MagicMock,
+) -> None:
+    """Verify transcribe_voice_file returns error dict when neither base64 nor path is given."""
+    from src.voice_engine import VoiceEngine
+
+    mock_voice = MagicMock(spec=VoiceEngine)
+    bridge = ApiBridge(
+        ollama_client=mock_ollama_client,
+        task_manager=task_manager,
+        ocr_api_client=mock_ocr_api_client,
+        voice_engine=mock_voice,
+    )
+
+    result = bridge.transcribe_voice_file()
+
+    assert result["success"] is False
+    assert result["output"] == ""
+    assert result["error"]
+    mock_voice.transcribe_file.assert_not_called()
+
+
+def test_api_bridge_transcribe_voice_file_error_handling(
+    mock_ollama_client: MagicMock,
+    task_manager: TaskManager,
+    mock_ocr_api_client: MagicMock,
+) -> None:
+    """Verify transcribe_voice_file catches decode/model errors and returns structured error dict."""
+    from src.voice_engine import VoiceEngine
+
+    mock_voice = MagicMock(spec=VoiceEngine)
+    mock_voice.transcribe_file.side_effect = RuntimeError("ffmpeg failed to decode audio")
+
+    bridge = ApiBridge(
+        ollama_client=mock_ollama_client,
+        task_manager=task_manager,
+        ocr_api_client=mock_ocr_api_client,
+        voice_engine=mock_voice,
+    )
+
+    result = bridge.transcribe_voice_file(file_path="C:/missing/audio.mp3")
+
+    assert result == {
+        "success": False,
+        "output": "",
+        "error": "ffmpeg failed to decode audio",
+    }
+
+
+def test_frontend_html_contains_voice_mp3_upload_ui_and_bridge_calls() -> None:
+    """Verify src/web/index.html exposes MP3 upload controls and transcribe_voice_file bridge call."""
+    html_path = Path(__file__).resolve().parent.parent / "src" / "web" / "index.html"
+    content = html_path.read_text(encoding="utf-8")
+
+    assert 'id="uploadVoiceMp3Btn"' in content
+    assert 'id="voiceMp3Input"' in content
+    assert 'accept=".mp3,audio/mpeg"' in content
+    assert "transcribe_voice_file" in content
+
+
 
 
 

@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import subprocess
 import threading
 import time
 from pathlib import Path
 from typing import Any, Callable
+from unittest.mock import MagicMock, patch
 
 import numpy as np
+import pytest
 
 from src.voice_engine import (
     DEFAULT_CLEANUP_PROMPT,
@@ -17,6 +20,8 @@ from src.voice_engine import (
     DEFAULT_SAMPLE_RATE,
     DEFAULT_SUBFOLDER,
     VoiceEngine,
+    decode_audio_to_float32,
+    resolve_ffmpeg_path,
 )
 
 
@@ -297,3 +302,120 @@ def test_transcribe_file_loads_synchronously_and_returns_text(tmp_path: Path) ->
     arg, kwargs = asr.calls[0]
     assert arg == str(audio_file)
     assert kwargs["language"] == "en"
+
+
+def test_resolve_ffmpeg_path_prefers_env_var(tmp_path: Path) -> None:
+    fake_ffmpeg = tmp_path / "custom_ffmpeg.exe"
+    fake_ffmpeg.write_bytes(b"")
+
+    with patch.dict("os.environ", {"FFMPEG_PATH": str(fake_ffmpeg)}, clear=False):
+        with patch("src.voice_engine.shutil.which", return_value="C:/other/ffmpeg.exe"):
+            assert resolve_ffmpeg_path() == str(fake_ffmpeg)
+
+
+def test_resolve_ffmpeg_path_falls_back_to_winget_links(tmp_path: Path) -> None:
+    winget_ffmpeg = tmp_path / "Microsoft" / "WinGet" / "Links" / "ffmpeg.exe"
+    winget_ffmpeg.parent.mkdir(parents=True)
+    winget_ffmpeg.write_bytes(b"")
+
+    with patch.dict(
+        "os.environ",
+        {"FFMPEG_PATH": "", "LOCALAPPDATA": str(tmp_path)},
+        clear=False,
+    ):
+        with patch("src.voice_engine.shutil.which", return_value=None):
+            assert resolve_ffmpeg_path() == str(winget_ffmpeg)
+
+
+def test_resolve_ffmpeg_path_falls_back_to_which(tmp_path: Path) -> None:
+    with patch.dict(
+        "os.environ",
+        {"FFMPEG_PATH": "", "LOCALAPPDATA": str(tmp_path)},
+        clear=False,
+    ):
+        with patch("src.voice_engine.shutil.which", return_value="C:/bin/ffmpeg.exe"):
+            assert resolve_ffmpeg_path() == "C:/bin/ffmpeg.exe"
+
+
+def test_resolve_ffmpeg_path_raises_when_missing(tmp_path: Path) -> None:
+    with patch.dict(
+        "os.environ",
+        {"FFMPEG_PATH": "", "LOCALAPPDATA": str(tmp_path)},
+        clear=False,
+    ):
+        with patch("src.voice_engine.shutil.which", return_value=None):
+            with pytest.raises(RuntimeError, match="ffmpeg executable not found"):
+                resolve_ffmpeg_path()
+
+
+def test_decode_audio_to_float32_returns_numpy_array(tmp_path: Path) -> None:
+    audio_file = tmp_path / "clip.mp3"
+    audio_file.write_bytes(b"ID3")
+    expected = np.array([0.0, 0.25, -0.5, 0.75], dtype=np.float32)
+
+    completed = subprocess.CompletedProcess(
+        args=["ffmpeg"],
+        returncode=0,
+        stdout=expected.tobytes(),
+        stderr=b"",
+    )
+    with patch("src.voice_engine.resolve_ffmpeg_path", return_value="ffmpeg.exe"):
+        with patch("src.voice_engine.subprocess.run", return_value=completed) as mock_run:
+            result = decode_audio_to_float32(audio_file, sample_rate=16000)
+
+    assert result.dtype == np.float32
+    np.testing.assert_allclose(result, expected)
+    cmd = mock_run.call_args[0][0]
+    assert cmd[0] == "ffmpeg.exe"
+    assert "-f" in cmd and "f32le" in cmd
+    assert "-ac" in cmd and "1" in cmd
+    assert "-ar" in cmd and "16000" in cmd
+    assert "pipe:1" in cmd
+    assert mock_run.call_args[1]["timeout"] == 120
+
+
+def test_decode_audio_to_float32_raises_on_nonzero_exit(tmp_path: Path) -> None:
+    audio_file = tmp_path / "bad.mp3"
+    audio_file.write_bytes(b"bad")
+
+    completed = subprocess.CompletedProcess(
+        args=["ffmpeg"],
+        returncode=1,
+        stdout=b"",
+        stderr=b"Invalid data found",
+    )
+    with patch("src.voice_engine.resolve_ffmpeg_path", return_value="ffmpeg.exe"):
+        with patch("src.voice_engine.subprocess.run", return_value=completed):
+            with pytest.raises(RuntimeError, match="ffmpeg failed to decode audio"):
+                decode_audio_to_float32(audio_file)
+
+
+def test_transcribe_file_mp3_decodes_and_segments_with_vad(tmp_path: Path) -> None:
+    asr = FakeAsrModel(responses=["  first part  ", "", "second part"])
+    vad = FakeVadModel(segments=[(0.0, 0.5), (0.6, 0.9), (1.0, 1.5)])
+    audio_file = tmp_path / "talk.mp3"
+    audio_file.write_bytes(b"ID3")
+    decoded = np.linspace(-0.5, 0.5, 32000, dtype=np.float32)
+
+    engine = VoiceEngine(model_loader=lambda: (asr, vad))
+    with patch("src.voice_engine.decode_audio_to_float32", return_value=decoded) as mock_decode:
+        text = engine.transcribe_file(audio_file)
+
+    assert text == "first part second part"
+    assert engine.get_state()["status"] == "ready"
+    mock_decode.assert_called_once_with(audio_file, sample_rate=16000)
+    assert len(vad.calls) == 1
+    assert len(asr.calls) == 3
+    for seg_audio, kwargs in asr.calls:
+        assert isinstance(seg_audio, np.ndarray)
+        assert seg_audio.dtype == np.float32
+        assert kwargs["sample_rate"] == 16000
+        assert kwargs["language"] == "en"
+
+
+def test_transcribe_file_missing_raises_file_not_found(tmp_path: Path) -> None:
+    missing = tmp_path / "nonexistent.mp3"
+    engine = VoiceEngine(model_loader=lambda: (FakeAsrModel(), FakeVadModel()))
+
+    with pytest.raises(FileNotFoundError):
+        engine.transcribe_file(missing)

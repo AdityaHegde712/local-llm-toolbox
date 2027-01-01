@@ -877,7 +877,11 @@
             <span id="voiceStatusBadge" class="voice-status-badge voice-status-loading">Loading TinyASR...</span>
             <span id="voiceModelLabel" class="voice-model-label">TinyASR en-es-it-pt (int4) • CPU • Silero VAD</span>
           </div>
-          <button type="button" id="voiceToggleBtn" class="btn btn-primary" disabled>Start Listening</button>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" id="uploadVoiceMp3Btn" class="btn btn-secondary">Upload MP3</button>
+            <input type="file" id="voiceMp3Input" accept=".mp3,audio/mpeg" hidden>
+            <button type="button" id="voiceToggleBtn" class="btn btn-primary" disabled>Start Listening</button>
+          </div>
         </div>
         <div id="voiceErrorBanner" class="banner banner-error" style="display: none; margin-top: 12px; margin-bottom: 0;"></div>
       </div>
@@ -1145,6 +1149,17 @@
             mockVoiceState.transcript = '';
             return { success: true, error: null };
           },
+          transcribe_voice_file: async (fileBase64, filename) => {
+            await new Promise(r => setTimeout(r, 400));
+            if (!fileBase64 || !fileBase64.trim()) {
+              return { success: false, output: "", error: "No audio file provided." };
+            }
+            return {
+              success: true,
+              output: `Mock transcript from ${filename || "audio.mp3"}.`,
+              error: null
+            };
+          },
           get_default_cleanup_prompt: async () => (
             "Clean up the following raw speech transcript. Remove filler words, fix punctuation and grammar, and return concise, natural plaintext while preserving the original meaning."
           ),
@@ -1261,6 +1276,8 @@
     const voiceStatusBadge = document.getElementById('voiceStatusBadge');
     const voiceModelLabel = document.getElementById('voiceModelLabel');
     const voiceToggleBtn = document.getElementById('voiceToggleBtn');
+    const uploadVoiceMp3Btn = document.getElementById('uploadVoiceMp3Btn');
+    const voiceMp3Input = document.getElementById('voiceMp3Input');
     const voiceErrorBanner = document.getElementById('voiceErrorBanner');
     const voiceTranscriptArea = document.getElementById('voiceTranscriptArea');
     const copyVoiceRawBtn = document.getElementById('copyVoiceRawBtn');
@@ -2070,6 +2087,52 @@
         voiceErrorBanner.style.display = 'flex';
       } finally {
         await pollVoiceState();
+      }
+    });
+
+    uploadVoiceMp3Btn.addEventListener('click', () => {
+      voiceMp3Input.click();
+    });
+
+    voiceMp3Input.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      uploadVoiceMp3Btn.disabled = true;
+      uploadVoiceMp3Btn.textContent = 'Transcribing...';
+      voiceErrorBanner.style.display = 'none';
+
+      try {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+          reader.onerror = () => reject(reader.error || new Error('Failed to read audio file.'));
+          reader.readAsDataURL(file);
+        });
+        const api = await getApi();
+        const res = await api.transcribe_voice_file(dataUrl, file.name);
+        if (res && res.success) {
+          const text = (res.output || '').trim();
+          if (text) {
+            const existing = voiceTranscriptArea.value;
+            voiceTranscriptArea.value = existing && !/\s$/.test(existing)
+              ? `${existing}\n${text}`
+              : `${existing}${text}`;
+          } else {
+            voiceErrorBanner.textContent = 'No speech detected in audio file.';
+            voiceErrorBanner.style.display = 'flex';
+          }
+        } else {
+          voiceErrorBanner.textContent = (res && res.error) || 'MP3 transcription failed.';
+          voiceErrorBanner.style.display = 'flex';
+        }
+      } catch (err) {
+        voiceErrorBanner.textContent = `MP3 transcription error: ${err}`;
+        voiceErrorBanner.style.display = 'flex';
+      } finally {
+        voiceMp3Input.value = '';
+        uploadVoiceMp3Btn.disabled = false;
+        uploadVoiceMp3Btn.textContent = 'Upload MP3';
       }
     });
 

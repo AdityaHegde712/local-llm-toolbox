@@ -1,9 +1,9 @@
 # TASKS.md - Task Ledger
 
 ## Current Status
-- Active Task: None (Task 28 complete)
-- Total Tasks: 27
-- Completed Tasks: 27/27
+- Active Task: None (Task 29 complete)
+- Total Tasks: 28
+- Completed Tasks: 28/28
 
 ---
 
@@ -428,3 +428,19 @@
   4. Light polling only while loading or listening; preserves manual edits. [x]
 - **Quality Gates**:
   - Working-Run Verification: `[x]` (1 new test + 251 existing = 252/252 overall suite passing)
+
+---
+
+### Task 29: MP3 Audio File Upload & Transcription in Voice Tab
+- **Status**: `[x]`
+- **Owner**: `developer` (`backend-engineering`, `frontend-engineering`)
+- **Files**: `src/voice_engine.py`, `src/api_bridge.py`, `src/web/index.html`, `tests/test_voice_engine.py`, `tests/test_api_bridge.py`
+- **Acceptance Criteria**:
+  1. Added `resolve_ffmpeg_path()` (`FFMPEG_PATH` -> WinGet Links -> `shutil.which("ffmpeg")`) and `decode_audio_to_float32()` in `src/voice_engine.py`. [x]
+  2. Updated `VoiceEngine.transcribe_file()` to validate existence, load models synchronously, decode non-`.wav` audio (e.g. `.mp3`) via ffmpeg + Silero VAD segmentation, and preserve `.wav` direct recognition behavior. [x]
+  3. Added `ApiBridge.transcribe_voice_file(file_base64, filename, file_path)` stripping data-URI prefixes into a `TemporaryDirectory` with sanitized suffix. [x]
+  4. Added `Upload MP3` button (`#uploadVoiceMp3Btn`), hidden `#voiceMp3Input`, `FileReader.readAsDataURL` upload flow, error/empty-speech handling, and `initMockApi()` support in `src/web/index.html`. [x]
+  5. Strict TDD: 12 new tests added in `tests/test_voice_engine.py` and `tests/test_api_bridge.py`. [x]
+- **Quality Gates**:
+  - TDD Red-Green-Refactor: `[x]`
+  - Working-Run Verification: `[x]` (12 new tests + 252 existing = 264/264 overall suite passing)

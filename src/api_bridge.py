@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import base64
 import logging
+import tempfile
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import webview
@@ -479,6 +482,50 @@ class ApiBridge:
         """Clear accumulated voice transcript chunks."""
         self.voice_engine.clear_transcript()
         return {"success": True, "error": None}
+
+    def transcribe_voice_file(
+        self,
+        file_base64: str = "",
+        filename: str = "audio.mp3",
+        file_path: str = "",
+    ) -> Dict[str, Any]:
+        """Transcribe an uploaded base64 audio payload or local audio file path."""
+        cleaned_b64 = (file_base64 or "").strip()
+        cleaned_path = (file_path or "").strip()
+
+        if not cleaned_b64 and not cleaned_path:
+            return {
+                "success": False,
+                "output": "",
+                "error": "No audio file provided.",
+            }
+
+        try:
+            if cleaned_b64:
+                if cleaned_b64.startswith("data:") and ";base64," in cleaned_b64:
+                    cleaned_b64 = cleaned_b64.split(";base64,", 1)[1].strip()
+                audio_bytes = base64.b64decode(cleaned_b64)
+                raw_suffix = Path(filename or "audio.mp3").suffix.lower()
+                suffix = raw_suffix if raw_suffix and all(c.isalnum() or c == "." for c in raw_suffix) else ".mp3"
+                with tempfile.TemporaryDirectory() as tmp_dir:
+                    temp_path = Path(tmp_dir) / f"upload{suffix}"
+                    temp_path.write_bytes(audio_bytes)
+                    text = self.voice_engine.transcribe_file(temp_path)
+            else:
+                text = self.voice_engine.transcribe_file(cleaned_path)
+
+            return {
+                "success": True,
+                "output": text,
+                "error": None,
+            }
+        except Exception as exc:
+            logger.warning("Failed to transcribe voice file '%s': %s", filename or cleaned_path, exc)
+            return {
+                "success": False,
+                "output": "",
+                "error": str(exc),
+            }
 
     def get_default_cleanup_prompt(self) -> str:
         """Return the default system prompt used for transcript cleanup."""

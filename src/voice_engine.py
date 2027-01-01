@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import queue
+import shutil
+import subprocess
 import threading
 from pathlib import Path
 from typing import Any, Callable
@@ -28,6 +31,61 @@ _QUEUE_SENTINEL = object()
 
 ModelLoader = Callable[[], tuple[Any, Any]]
 StreamFactory = Callable[..., Any]
+
+
+def resolve_ffmpeg_path() -> str:
+    """Resolve ffmpeg executable path via env var, WinGet Links, or PATH."""
+    env_path = os.environ.get("FFMPEG_PATH", "").strip()
+    if env_path and Path(env_path).is_file():
+        return env_path
+
+    local_app_data = os.environ.get("LOCALAPPDATA", "")
+    if local_app_data:
+        winget_path = (
+            Path(local_app_data) / "Microsoft" / "WinGet" / "Links" / "ffmpeg.exe"
+        )
+        if winget_path.is_file():
+            return str(winget_path)
+
+    which_path = shutil.which("ffmpeg")
+    if which_path:
+        return which_path
+
+    raise RuntimeError(
+        "ffmpeg executable not found. Install ffmpeg or set FFMPEG_PATH."
+    )
+
+
+def decode_audio_to_float32(
+    audio_path: str | Path,
+    sample_rate: int = DEFAULT_SAMPLE_RATE,
+) -> np.ndarray:
+    """Decode an audio file to mono float32 PCM samples using ffmpeg."""
+    path = Path(audio_path)
+    ffmpeg_path = resolve_ffmpeg_path()
+    cmd = [
+        ffmpeg_path,
+        "-nostdin",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-i",
+        str(path),
+        "-f",
+        "f32le",
+        "-acodec",
+        "pcm_f32le",
+        "-ac",
+        "1",
+        "-ar",
+        str(sample_rate),
+        "pipe:1",
+    ]
+    proc = subprocess.run(cmd, capture_output=True, check=False, timeout=120)
+    if proc.returncode != 0:
+        err = proc.stderr.decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"ffmpeg failed to decode audio: {err}")
+    return np.frombuffer(proc.stdout, dtype=np.float32)
 
 
 def _extract_text(result: Any) -> str:
@@ -310,8 +368,40 @@ class VoiceEngine:
 
     def transcribe_file(self, audio_path: str | Path) -> str:
         """Synchronously load models if needed and transcribe an audio file."""
+        path = Path(audio_path)
+        if not path.is_file():
+            raise FileNotFoundError(f"Audio file not found: {path}")
+
         self._ensure_loaded_sync()
         with self._lock:
             asr_model = self._asr_model
-        result = asr_model.recognize(str(audio_path), language=self.language)
-        return _extract_text(result)
+            vad_model = self._vad_model
+
+        if path.suffix.lower() == ".wav":
+            result = asr_model.recognize(str(path), language=self.language)
+            return _extract_text(result)
+
+        audio = decode_audio_to_float32(path, sample_rate=self.sample_rate)
+        if audio.size == 0:
+            return ""
+
+        segments = list(vad_model.segment(audio, sample_rate=self.sample_rate))
+        if not segments:
+            return ""
+
+        parts: list[str] = []
+        for start_s, end_s in segments:
+            start_idx = max(0, int(start_s * self.sample_rate))
+            end_idx = min(audio.size, int(end_s * self.sample_rate))
+            if end_idx <= start_idx:
+                continue
+            seg_audio = audio[start_idx:end_idx]
+            result = asr_model.recognize(
+                seg_audio,
+                sample_rate=self.sample_rate,
+                language=self.language,
+            )
+            text = _extract_text(result)
+            if text:
+                parts.append(text)
+        return " ".join(parts)
